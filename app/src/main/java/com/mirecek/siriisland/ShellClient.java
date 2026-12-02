@@ -48,7 +48,7 @@ final class ShellClient {
                 .daemon(false)
                 .processNameSuffix("shell")
                 .debuggable(false)
-                .version(4);
+                .version(5);
     }
 
     /** The live service, or null when not (yet) connected. Safe to read from any thread. */

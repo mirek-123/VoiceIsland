@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private LookPage lookPage;
     private WavesPage wavesPage;
     private GlassPage glassPage;
+    private WidgetsPage widgetsPage;
     private SoundPage soundPage;
     private SetupPage setupPage;
     private AdvancedPage advancedPage;
@@ -156,6 +157,7 @@ public final class MainActivity extends Activity {
     WavesPage wavesPage() { if (wavesPage == null) wavesPage = new WavesPage(this); return wavesPage; }
 
     GlassPage glassPage() { if (glassPage == null) glassPage = new GlassPage(this); return glassPage; }
+    WidgetsPage widgetsPage() { if (widgetsPage == null) widgetsPage = new WidgetsPage(this); return widgetsPage; }
 
     SoundPage soundPage() { if (soundPage == null) soundPage = new SoundPage(this); return soundPage; }
 

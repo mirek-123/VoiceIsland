@@ -84,6 +84,11 @@ public final class SiriAccessibilityService extends AccessibilityService
         if (pkg != null && triggers.contains(pkg.toString()) && event.getWindowId() != -1) {
             windowOwners.put(event.getWindowId(), pkg.toString());
         }
+        if (pkg != null && pkg.toString().equals(WidgetGlass.home(this))) {
+            // Home screen: look where the widgets are and what wallpaper is behind them, once it settles.
+            main.removeCallbacks(widgetGlass);
+            main.postDelayed(widgetGlass, WidgetGlass.SETTLE_MS);
+        }
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != null) {
             lastStatePackage = pkg.toString();
             lastStateSurface = Assistants.assistantSurface(lastStatePackage, event.getClassName());
@@ -94,6 +99,8 @@ public final class SiriAccessibilityService extends AccessibilityService
         }
         refresh();
     }
+
+    private final Runnable widgetGlass = () -> WidgetGlass.refresh(this);
 
     @Override
     public void onInterrupt() {}

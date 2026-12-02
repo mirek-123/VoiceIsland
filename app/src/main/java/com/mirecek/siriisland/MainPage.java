@@ -60,6 +60,7 @@ final class MainPage implements SettingsNav.Page {
         ui.add(look, ui.navRow(R.drawable.ic_look, 0xFF5E5CE6, "Look", null, () -> a.open(a.lookPage())), 60);
         ui.add(look, ui.navRow(R.drawable.ic_wave, Ui.ACCENT, "Waves & glow", null, () -> a.open(a.wavesPage())), 60);
         ui.add(look, ui.navRow(R.drawable.ic_glass, 0xFF64D2FF, "Glass", null, () -> a.open(a.glassPage())), 60);
+        ui.add(look, ui.navRow(R.drawable.ic_widgets, 0xFF30D158, "Widgets", null, () -> a.open(a.widgetsPage())), 60);
         ui.add(look, ui.navRow(R.drawable.ic_sound, 0xFFFF375F, "Launch sound", null, () -> a.open(a.soundPage())), 60);
 
         LinearLayout more = ui.section(col, null);

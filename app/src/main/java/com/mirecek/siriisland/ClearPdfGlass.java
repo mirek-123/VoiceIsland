@@ -68,7 +68,7 @@ final class ClearPdfGlass {
 
     private static float clamp01(float x) { return Math.max(0f, Math.min(1f, x)); }
 
-    private static final String SDF = String.join("\n",
+    static final String SDF = String.join("\n",
             "float sdRoundedRect(float2 coord, float2 halfSize, float radius) {",
             "    float2 cornerCoord = abs(coord) - (halfSize - float2(radius));",
             "    float outside = length(max(cornerCoord, 0.0)) - radius;",

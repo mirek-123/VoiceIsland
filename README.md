@@ -14,8 +14,13 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 
 <p>
   <img src="docs/images/main.png" width="30%" alt="Main settings page">
-  <img src="docs/images/assistants.png" width="30%" alt="Assistants page">
   <img src="docs/images/look.png" width="30%" alt="Look page">
+  <img src="docs/images/glass.png" width="30%" alt="Glass page">
+</p>
+<p>
+  <img src="docs/images/home.png" width="30%" alt="Liquid-glass widgets on the home screen">
+  <img src="docs/images/widgets.png" width="30%" alt="Widgets page">
+  <img src="docs/images/assistants.png" width="30%" alt="Assistants page">
 </p>
 
 ## Features
@@ -25,18 +30,18 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 - **Thinking animation:** while the assistant works out an answer, the strands dim and two comets circle the rim.
 - **Assistants:** Xiao Ai, Gemini (its floating panel, not Google Search; tested on MIUI 14 when held on the power button), or any installed app.
 - **Shapes and sound:** iPhone island or iPad/Mac-style orb, and an optional launch sound (four synthesised styles, the Siri chime, or your own file).
-- **Home-screen widgets** in the same liquid glass as the app, light or dark with your phone:
+- **Home-screen widgets** in liquid glass that bends and blurs your real wallpaper (needs Shizuku; frosted glass without it, or when turned off), light or dark with your phone. Settings in their own **Widgets** page:
   - **Theme (2×2):** the island in your colours, with glass buttons that go through the themes.
   - **Orb (2×2):** a glass orb on your wallpaper that opens your assistant.
-  - **Switch (2×1):** turns the island on or off; how frosted it is has a slider under Advanced.
-  - **Animations:** changing the theme pops the new one in. A slow idle animation is available too, off by default. Both have switches under Advanced.
+  - **Switch (2×1):** turns the island on or off; a slider sets how frosted it is.
+  - **Animations:** changing the theme pops the new one in. A slow idle animation is available too, off by default.
 - **Settings in the iOS 27 style:** liquid-glass switches and sliders you can grab and stretch, ClearPDF's glass tab bar, and predictive back with a blur. How the controls feel (lens, press size, stretch, speed, colour split, highlight) is adjustable under Glass.
 
 ## Requirements
 
 - Android 13 or newer.
 - **Accessibility service:** required. It is used only to notice which app owns the window on screen; no screen text is read or stored.
-- **[Shizuku](https://shizuku.rikka.app/):** optional. It is needed for the live lens glass and to hide HyperOS's own island while Xiao Ai is open. Without it, the bubble is frosted glass over Android's blur (or its own glass body when Android's blur is off, e.g. in battery saver).
+- **[Shizuku](https://shizuku.rikka.app/):** optional. It is needed for the live lens glass, the liquid-glass widgets and to hide HyperOS's own island while Xiao Ai is open. Without it, the bubble is frosted glass over Android's blur (or its own glass body when Android's blur is off, e.g. in battery saver), and the widgets are frosted glass.
 - **Microphone:** optional. It makes the strands react to your voice. Audio never leaves the phone.
 
 ## Install

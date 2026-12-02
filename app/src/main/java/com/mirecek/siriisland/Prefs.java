@@ -44,6 +44,8 @@ final class Prefs {
     /** Home-screen widgets: idle loop (off by default) and the theme-change pop. */
     static final String WIDGET_IDLE = "widget_idle";
     static final String WIDGET_THEME_ANIM = "widget_theme_anim";
+    /** Widgets bend the real wallpaper behind them (needs Shizuku on HyperOS); off: frosted art. */
+    static final String WIDGET_GLASS = "widget_glass";
     /** Switch widget glass: 0 clear … 100 fully frosted (default 70, the theme widget's look). */
     static final String WIDGET_SWITCH_BLUR = "widget_switch_blur";
 
@@ -103,6 +105,7 @@ final class Prefs {
     /** Glass body (blur + refraction of what is behind) instead of a solid black island. */
     static boolean liquidGlass(Context c) { return get(c).getBoolean(LIQUID_GLASS, true); }
     static boolean systemBlur(Context c) { return get(c).getBoolean(SYSTEM_BLUR, true); }
+    static boolean widgetGlass(Context c) { return get(c).getBoolean(WIDGET_GLASS, true); }
 
     static Themes.Theme theme(Context c) { return Themes.byId(get(c).getString(THEME, "rainbow")); }
 

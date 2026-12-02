@@ -60,6 +60,15 @@ public final class ShellService extends IShellService.Stub {
 
     @Override
     public synchronized HardwareBuffer capture(Rect crop, float scale, SurfaceControl exclude, int[] colorSpace) {
+        return capture(crop, scale, exclude, null, colorSpace);
+    }
+
+    @Override
+    public synchronized HardwareBuffer captureWithout(Rect crop, float scale, String[] hide, int[] info) {
+        return capture(crop, scale, null, hide, info);
+    }
+
+    private HardwareBuffer capture(Rect crop, float scale, SurfaceControl exclude, String[] hide, int[] colorSpace) {
         try {
             init();
             Object builder = builderClass.getConstructor().newInstance();
@@ -72,7 +81,7 @@ public final class ShellService extends IShellService.Stub {
             } catch (ReflectiveOperationException ignored) {
                 // Not available on this build; the secure flag below still protects the glass.
             }
-            excludeByName(builder);
+            excludeByName(builder, hide);
             if (exclude != null && exclude.isValid()) {
                 Object layers = Array.newInstance(SurfaceControl.class, 1);
                 Array.set(layers, 0, exclude);
@@ -112,14 +121,24 @@ public final class ShellService extends IShellService.Stub {
     private static final int MODE_EXCLUDE_NAMES = 1;
     private boolean namesUnsupported;
 
-    private void excludeByName(Object builder) {
-        if (namesUnsupported) return;
+    /** Excludes {@link #HIDDEN_LAYERS} plus {@code more}; {@code more} is required (throws without name support). */
+    private void excludeByName(Object builder, String[] more) {
+        if (namesUnsupported) {
+            if (more != null) throw new IllegalStateException("layer names unsupported");
+            return;
+        }
+        String[] names = HIDDEN_LAYERS;
+        if (more != null) {
+            names = java.util.Arrays.copyOf(HIDDEN_LAYERS, HIDDEN_LAYERS.length + more.length);
+            System.arraycopy(more, 0, names, HIDDEN_LAYERS.length, more.length);
+        }
         try {
             builderClass.getMethod("setCaptureMode", int.class).invoke(builder, MODE_EXCLUDE_NAMES);
-            builderClass.getMethod("setExcludeOrIncludeLayerNames", String[].class).invoke(builder, (Object) HIDDEN_LAYERS);
+            builderClass.getMethod("setExcludeOrIncludeLayerNames", String[].class).invoke(builder, (Object) names);
         } catch (ReflectiveOperationException e) {
             // Not a HyperOS build: the glass still excludes the island by SurfaceControl.
             namesUnsupported = true;
+            if (more != null) throw new IllegalStateException("layer names unsupported");
         }
     }
 
