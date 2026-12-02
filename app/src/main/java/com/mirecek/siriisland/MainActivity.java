@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
             askedAudio = true;
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
         }
-        header.applyPrefs();
+        header.resume();
         if (soundPage != null) soundPage.forgetName();
         header.voice.start();
     }

@@ -10,6 +10,23 @@ final class StrandsMotion {
     static final float JELLY_ZETA = 0.55f;
     static final float JELLY_ZETA_REDUCED = 1f;
 
+    /**
+     * Damping ratio for a spring whose original ratio is {@code base}, at Bounce strength
+     * {@code bounce} (0 none, 1 original, 2 very springy): 0 makes it critically damped, 2 lowers
+     * the ratio to 45 % of the original. A spring that never overshot (base ≥ 1) is left alone.
+     */
+    static float bounceZeta(float base, float bounce) {
+        if (base >= 1f) return base;
+        float b = Math.max(0f, Math.min(2f, bounce));
+        if (b <= 1f) return base + (1f - base) * (1f - b);
+        return base * (1f - 0.55f * (b - 1f));
+    }
+
+    /** OvershootInterpolator tension at Bounce strength {@code bounce}: 0 gives an ease-out without overshoot. */
+    static float bounceTension(float base, float bounce) {
+        return base * Math.max(0f, Math.min(2f, bounce));
+    }
+
     static final long MORPH_OPEN_MS = 350;
     static final long MORPH_CLOSE_MS = 160;
     /** Strands' intro starts at this morph progress and runs this long (ease-out cubic); fade-out on close. */

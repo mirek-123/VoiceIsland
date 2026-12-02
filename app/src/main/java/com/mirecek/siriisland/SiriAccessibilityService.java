@@ -2,20 +2,16 @@ package com.mirecek.siriisland;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.SharedPreferences;
-import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
-import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.view.WindowMetrics;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
@@ -102,12 +98,20 @@ public final class SiriAccessibilityService extends AccessibilityService
     @Override
     public void onInterrupt() {}
 
-    /** Dark ↔ light mode switches the orb (spec §1.1). */
+    /** Dark ↔ light mode switches the orb (spec §1.1) and redraws the widgets' glass. */
     @Override
     public void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (attached) island.applyLook(this);
+        boolean night = Prefs.night(this);
+        if (night != widgetsNight) {
+            widgetsNight = night;
+            IslandWidgets.updateAll(this, null);
+        }
     }
+
+    /** Dark mode the widgets were last drawn in. */
+    private boolean widgetsNight = true;
 
     @Override
     public void onDestroy() {
@@ -141,7 +145,7 @@ public final class SiriAccessibilityService extends AccessibilityService
             // (look, light, strands) must not stop the live glass on every step.
             boolean geometry = Prefs.SIZE_PERCENT.equals(key) || Prefs.OFFSET_DP.equals(key) || Prefs.SHAPE.equals(key);
             if (geometry) layoutIsland();
-            if (geometry || Prefs.LIQUID_GLASS.equals(key)
+            if (geometry || Prefs.LIQUID_GLASS.equals(key) || Prefs.SYSTEM_BLUR.equals(key)
                     || (Prefs.GLASS_FROST.equals(key) && captureScale() != runningCaptureScale)) {
                 applyGlass();
             }
@@ -194,6 +198,7 @@ public final class SiriAccessibilityService extends AccessibilityService
     private void updateGlassStatus() {
         if (!Prefs.liquidGlass(this)) glassStatus = "Live glass off: the orb's own body";
         else if (island.live()) glassStatus = "Live glass: refracting the wallpaper via Shizuku";
+        else if (island.systemGlass()) glassStatus = "Glass over Android's blur (Shizuku off: no lens bending)";
         else glassStatus = "No live wallpaper"
                 + (captureError != null ? " (capture failed: " + captureError + ")" : " (Shizuku off)")
                 + ": the orb's own body";
@@ -444,6 +449,7 @@ public final class SiriAccessibilityService extends AccessibilityService
     private void applyGlass() {
         boolean liquid = Prefs.liquidGlass(this);
         island.setLiquid(liquid);
+        island.setSystemBlur(Prefs.systemBlur(this));
         capture.stop();
         island.clearBackdrop();
         if (!liquid) return;
@@ -506,65 +512,12 @@ public final class SiriAccessibilityService extends AccessibilityService
         return (int) (getResources().getDisplayMetrics().density * 260);
     }
 
-    /**
-     * Bounds of the cutout's real shape inside the bounding rect {@code r} (the rect can be much larger
-     * than the lens), or null when the display reports no usable cutout path.
-     */
-    private static RectF lensBounds(DisplayCutout cutout, Rect r) {
-        Path shape = cutout.getCutoutPath();
-        if (shape == null || shape.isEmpty()) return null;
-        Path inside = new Path(shape);
-        Path rect = new Path();
-        rect.addRect(new RectF(r), Path.Direction.CW);
-        if (!inside.op(rect, Path.Op.INTERSECT) || inside.isEmpty()) return null;
-        RectF b = new RectF();
-        inside.computeBounds(b, true);
-        return b.isEmpty() ? null : b;
-    }
-
     /** Places the island on the camera punch-hole (or top centre when the display has none). */
     private void layoutIsland() {
-        WindowMetrics metrics = wm.getCurrentWindowMetrics();
-        Rect bounds = metrics.getBounds();
+        IslandLayout l = IslandLayout.measure(this);
         float dp = getResources().getDisplayMetrics().density;
-        WindowInsets insets = metrics.getWindowInsets();
-        DisplayCutout cutout = insets.getDisplayCutout();
-
-        float cx = bounds.width() / 2f;
-        float statusBar = insets.getInsets(WindowInsets.Type.statusBars()).top;
-        float cy = statusBar > 0 ? statusBar / 2f : 14 * dp;
-        float hole = Math.max(18 * dp, statusBar * 0.55f);
-        boolean hasCamera = false;
-        if (cutout != null) {
-            for (Rect r : cutout.getBoundingRects()) {
-                if (r.top <= 0 && r.width() < bounds.width() / 2) {
-                    RectF lens = lensBounds(cutout, r);
-                    if (lens != null) {
-                        // The real punch-hole shape: the bounding rect can be far larger than the lens.
-                        cx = lens.centerX();
-                        cy = lens.centerY();
-                        hole = Math.min(Math.min(lens.width(), lens.height()), 40 * dp);
-                    } else {
-                        cx = r.exactCenterX();
-                        cy = r.exactCenterY();
-                        hole = Math.min(Math.min(r.width(), r.height()), 40 * dp);
-                    }
-                    hasCamera = true;
-                    break;
-                }
-            }
-        }
-
-        float scale = Prefs.scale(this);
-        boolean orb = Prefs.orb(this);
-        float screenW = Math.min(bounds.width(), bounds.height());
-        // iOS 27 iPhone orb (research §6.1): 0.42 of the screen width, top flush with the top of the
-        // screen (0.009 W below it), the camera sitting inside the dark cap.
-        float w = screenW * (orb ? 0.30f : 0.42f) * scale;
-        float h = w * IslandView.aspect(orb);
-        float top = orb ? Math.max(2 * dp, cy - hole / 2f - 4 * dp + Prefs.offsetDp(this) * dp)
-                : Math.max(0f, screenW * 0.009f + Prefs.offsetDp(this) * dp);
-        island.setGeometry(cx, cy, hole, w, h, top, hasCamera);
+        float cx = l.cx, cy = l.cy, hole = l.hole, w = l.w, h = l.h, top = l.top;
+        island.setGeometry(cx, cy, hole, w, h, top, l.hasCamera);
 
         // Everything the glass can sample: the island at its overshoot peak, pulled and stretched by
         // the jelly (up to ~1.7x along the pull plus a 0.25 h shift), plus the lens's reach outside.
@@ -573,8 +526,8 @@ public final class SiriAccessibilityService extends AccessibilityService
         captureRegion.set(
                 Math.max(0, Math.round(cx - reachX)),
                 Math.max(0, Math.round(Math.min(top - h * 0.3f, cy - hole / 2f) - margin)),
-                Math.min(bounds.width(), Math.round(cx + reachX)),
-                Math.min(bounds.height(), Math.round(top + h * 1.6f + margin)));
+                Math.min(l.screenW, Math.round(cx + reachX)),
+                Math.min(l.screenH, Math.round(top + h * 1.6f + margin)));
         grabRect.set(Math.round(cx - w / 2f), Math.round(top), Math.round(cx + w / 2f), Math.round(top + h));
         placeGrab();
     }

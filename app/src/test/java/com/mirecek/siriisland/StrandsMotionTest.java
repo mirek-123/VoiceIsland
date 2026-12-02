@@ -120,4 +120,32 @@ public class StrandsMotionTest {
         assertTrue("calm " + calm.level(), calm.level() < 0.02f);
         assertTrue("tapped " + tapped.level(), tapped.level() > 0.85f);
     }
+
+    /** Largest swing past the rest point after releasing the jelly spring from a pull of 1. */
+    private static float overshoot(float bounce) {
+        Spring s = new Spring();
+        s.x = 1f;
+        float zeta = StrandsMotion.bounceZeta(StrandsMotion.JELLY_ZETA, bounce), worst = 0f;
+        for (int i = 0; i < 480; i++) {
+            s.step(DT, StrandsMotion.JELLY_OMEGA, zeta);
+            worst = Math.max(worst, -s.x);
+        }
+        return worst;
+    }
+
+    @Test
+    public void bounceZeroStopsWithoutWobbleAndDefaultKeepsTheOriginalSpring() {
+        assertTrue("none " + overshoot(0f), overshoot(0f) < 0.001f);
+        assertEquals(StrandsMotion.JELLY_ZETA, StrandsMotion.bounceZeta(StrandsMotion.JELLY_ZETA, 1f), 1e-6f);
+        assertTrue(overshoot(1f) > 0.1f);
+    }
+
+    @Test
+    public void moreBounceSwingsFurtherButStaysDamped() {
+        assertTrue(overshoot(0.5f) < overshoot(1f));
+        assertTrue(overshoot(2f) > overshoot(1f) + 0.1f);
+        assertTrue("max " + overshoot(2f), overshoot(2f) < 0.9f);
+        // Springs that never overshot stay that way at any strength.
+        assertEquals(1f, StrandsMotion.bounceZeta(1f, 2f), 0f);
+    }
 }

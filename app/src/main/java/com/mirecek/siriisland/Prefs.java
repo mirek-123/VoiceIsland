@@ -10,6 +10,8 @@ final class Prefs {
     static final String SIZE_PERCENT = "size_percent";
     static final String OFFSET_DP = "offset_dp";
     static final String LIQUID_GLASS = "liquid_glass";
+    /** Without Shizuku, glass over Android's own window blur (no lens bending). */
+    static final String SYSTEM_BLUR = "system_blur";
     static final String TINT_PERCENT = "tint_percent_v3";
     static final String GLASS_FROST = "glass_frost";
     static final String THEME = "theme";
@@ -42,6 +44,8 @@ final class Prefs {
     /** Home-screen widgets: idle loop (off by default) and the theme-change pop. */
     static final String WIDGET_IDLE = "widget_idle";
     static final String WIDGET_THEME_ANIM = "widget_theme_anim";
+    /** Switch widget glass: 0 clear … 100 fully frosted (default 70, the theme widget's look). */
+    static final String WIDGET_SWITCH_BLUR = "widget_switch_blur";
 
     static final String STYLE_PRISM = "prism";
     static final String STYLE_CLASSIC = "classic";
@@ -53,6 +57,10 @@ final class Prefs {
     static final String GLASS_KIND = "glass_kind";
     static final String GLASS_STRANDS = "strands";
     static final String GLASS_3D = "3d";
+    /** Kyant's AndroidLiquidGlass lens as in ClearPDF's buttons (ClearPdfGlass). */
+    static final String GLASS_CLEARPDF = "clearpdf";
+    /** Bounce / jiggle strength for every glass style, 0..200 % (100 = the original feel). */
+    static final String BOUNCE = "bounce_percent";
     static final String STYLE_STRANDS = "strands";
     static final String SHAPE_ISLAND = "island";
     static final String SHAPE_ORB = "orb";
@@ -94,6 +102,7 @@ final class Prefs {
     
     /** Glass body (blur + refraction of what is behind) instead of a solid black island. */
     static boolean liquidGlass(Context c) { return get(c).getBoolean(LIQUID_GLASS, true); }
+    static boolean systemBlur(Context c) { return get(c).getBoolean(SYSTEM_BLUR, true); }
 
     static Themes.Theme theme(Context c) { return Themes.byId(get(c).getString(THEME, "rainbow")); }
 
@@ -118,6 +127,8 @@ final class Prefs {
 
     /** Integer slider value / 100 (Strands props: 100 % = React Bits default). */
     static float pct(Context c, String key, int def) { return get(c).getInt(key, def) / 100f; }
+
+    static float widgetSwitchBlur(Context c) { return pct(c, WIDGET_SWITCH_BLUR, 70); }
 
     /** Strands shown inside the bulge, 1..3. */
     static int strandsCount(Context c) { return Math.max(1, Math.min(3, get(c).getInt(STRANDS_COUNT, 3))); }
@@ -154,7 +165,41 @@ final class Prefs {
     }
 
     /** 3D glass (React Bits Fluid Glass) instead of the Strands lens. */
-    static boolean glass3d(Context c) { return GLASS_3D.equals(get(c).getString(GLASS_KIND, GLASS_STRANDS)); }
+    static boolean glass3d(Context c) { return GLASS_3D.equals(glassKind(c)); }
+
+    static boolean glassClearPdf(Context c) { return GLASS_CLEARPDF.equals(glassKind(c)); }
+
+    static String glassKind(Context c) { return get(c).getString(GLASS_KIND, GLASS_STRANDS); }
+
+    /** Bounce strength 0 (none) .. 1 (original) .. 2 (very springy). */
+    static float bounce(Context c) { return get(c).getInt(BOUNCE, 100) / 100f; }
+
+    /** Bubble glass extras (percent; 100 = the look before these settings existed, brightness 0). */
+    static final String GLASS_VIBRANCY = "glass_vibrancy";
+    static final String GLASS_BRIGHTNESS = "glass_brightness";
+    static final String GLASS_EDGE = "glass_edge";
+    static final String GLASS_SHADOW = "glass_shadow";
+    /** Switches and sliders (percent; 100 = the 1.51 feel). */
+    static final String CTRL_LENS = "ctrl_lens";
+    static final String CTRL_PRESS = "ctrl_press";
+    static final String CTRL_STRETCH = "ctrl_stretch";
+    static final String CTRL_CHROMA = "ctrl_chroma";
+    static final String CTRL_HIGHLIGHT = "ctrl_highlight";
+    static final String CTRL_SPEED = "ctrl_speed";
+
+    /**
+     * How the glass switches, sliders and tab bars look and feel, read when a touch starts. All 1 =
+     * default: lens refraction, press swell, drag stretch, spring speed (0.5..2), bounce strength,
+     * chromatic aberration (colour fringes at the lens edge) and highlight (rim and glint light).
+     */
+    record Feel(float lens, float press, float stretch, float speed, float bounce, float chroma, float highlight) {}
+
+    static Feel feel(Context c) {
+        SharedPreferences p = get(c);
+        return new Feel(p.getInt(CTRL_LENS, 100) / 100f, p.getInt(CTRL_PRESS, 100) / 100f,
+                p.getInt(CTRL_STRETCH, 100) / 100f, Math.max(0.5f, p.getInt(CTRL_SPEED, 100) / 100f), bounce(c),
+                p.getInt(CTRL_CHROMA, 100) / 100f, p.getInt(CTRL_HIGHLIGHT, 100) / 100f);
+    }
 
     /** The system is in dark mode: dark orb; otherwise the light frosted orb. */
     static boolean night(Context c) {

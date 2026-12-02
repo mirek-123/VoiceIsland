@@ -90,10 +90,27 @@ final class IslandWidgets {
         int[] orb = m.getAppWidgetIds(new ComponentName(c, OrbWidget.class));
         int[] sw = m.getAppWidgetIds(new ComponentName(c, SwitchWidget.class));
         if (theme.length + orb.length + sw.length == 0) return;
-        int slot = slotFor(c, Prefs.theme(c));
-        if (theme.length > 0) m.updateAppWidget(theme, themeViews(c, slot));
+        Themes.Theme t = Prefs.theme(c);
+        int slot = slotFor(c, t);
+        boolean dark = Prefs.night(c);
+        // Each theme and switch widget gets its glass drawn at its own size, so nothing is stretched.
+        if (theme.length > 0) {
+            Bitmap[] island = frames(c, phase -> islandArt(c, t, 156, 50, true, phase));
+            for (int id : theme) m.updateAppWidget(id, themeViews(c, slot, t, size(m, id, 170, 170), island, dark));
+        }
         if (orb.length > 0) m.updateAppWidget(orb, orbViews(c, slot));
-        if (sw.length > 0) m.updateAppWidget(sw, switchViews(c, slot));
+        if (sw.length > 0) {
+            Bitmap[] icon = frames(c, phase -> islandArt(c, t, 40, 20, false, phase));
+            for (int id : sw) m.updateAppWidget(id, switchViews(c, slot, t, size(m, id, 250, 60), icon, dark));
+        }
+    }
+
+    /** The widget's size in dp as the launcher reports it (portrait: min width, max height). */
+    private static int[] size(AppWidgetManager m, int id, int defW, int defH) {
+        android.os.Bundle o = m.getAppWidgetOptions(id);
+        int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        return new int[]{w > 0 ? w : defW, h > 0 ? h : defH};
     }
 
     /**
@@ -140,15 +157,22 @@ final class IslandWidgets {
 
     // --- Views -------------------------------------------------------------------------------
 
-    private static RemoteViews themeViews(Context c, int slot) {
-        Themes.Theme t = Prefs.theme(c);
+    private static RemoteViews themeViews(Context c, int slot, Themes.Theme t, int[] sizeDp, Bitmap[] island, boolean dark) {
+        float dp = c.getResources().getDisplayMetrics().density;
+        int w = Math.round(sizeDp[0] * dp), h = Math.round(sizeDp[1] * dp);
+        float radius = c.getResources().getDimension(android.R.dimen.system_app_widget_background_radius);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_theme);
-        v.setImageViewBitmap(GLOW[slot], cardGlowArt(c, t, 120));
-        Bitmap[] f = frames(c, phase -> islandArt(c, t, 156, 50, true, phase));
-        for (int i = 0; i < FRAMES; i++) v.setImageViewBitmap(ISLAND[slot][i], f[i]);
+        v.setImageViewBitmap(GLOW[slot], glassCard(c, w, h, radius, t, dark, 1f, 0.7f));
+        for (int i = 0; i < FRAMES; i++) v.setImageViewBitmap(ISLAND[slot][i], island[i]);
         v.setImageViewBitmap(SWATCH[slot], swatchArt(c, t));
         v.setTextViewText(NAME[slot], t.name);
-        v.setTextViewText(COUNT[slot], (indexOf(t) + 1) + " / " + Themes.ALL.length);
+        v.setTextViewText(COUNT[slot], "Theme " + (indexOf(t) + 1) + " of " + Themes.ALL.length);
+        v.setTextColor(NAME[slot], dark ? 0xFFFFFFFF : 0xFF1C1C1E);
+        v.setTextColor(COUNT[slot], dark ? 0x99FFFFFF : 0x993C3C43);
+        // ClearPDF's glass capsule under the name, with round glass buttons in it.
+        v.setImageViewBitmap(R.id.widget_bar, glassCard(c, w - Math.round(20 * dp), Math.round(40 * dp), 20 * dp, t, dark, 0f, 0.7f));
+        v.setImageViewBitmap(R.id.widget_prev, glassButton(c, 32, dark, false));
+        v.setImageViewBitmap(R.id.widget_next, glassButton(c, 32, dark, true));
         for (int id : new int[]{R.id.widget_glow_slots, R.id.widget_preview_slots, R.id.widget_swatch_slots, R.id.widget_label_slots}) {
             v.setDisplayedChild(id, slot);
         }
@@ -171,26 +195,18 @@ final class IslandWidgets {
         return v;
     }
 
-    private static RemoteViews switchViews(Context c, int slot) {
+    private static RemoteViews switchViews(Context c, int slot, Themes.Theme t, int[] sizeDp, Bitmap[] icon, boolean dark) {
         boolean on = Prefs.enabled(c);
-        Themes.Theme t = Prefs.theme(c);
-        Bitmap glow = pillGlowArt(c, t, on);
-        Bitmap[] icon = frames(c, phase -> islandArt(c, t, 46, 22, false, phase));
-        Bitmap toggle = toggleArt(c, on);
-        // Narrow (the default 2×1): island icon and toggle; wider: the name and state too.
-        java.util.Map<android.util.SizeF, RemoteViews> sizes = new java.util.HashMap<>();
-        sizes.put(new android.util.SizeF(100, 40), switchLayout(c, slot, on, t, glow, icon, toggle, false));
-        sizes.put(new android.util.SizeF(210, 40), switchLayout(c, slot, on, t, glow, icon, toggle, true));
-        return new RemoteViews(sizes);
-    }
-
-    private static RemoteViews switchLayout(Context c, int slot, boolean on, Themes.Theme t,
-            Bitmap glow, Bitmap[] icon, Bitmap toggle, boolean withText) {
+        float dp = c.getResources().getDisplayMetrics().density;
+        int w = Math.round(sizeDp[0] * dp), h = Math.round(sizeDp[1] * dp);
+        // Narrow: island and switch; from 200 dp wide: the name and state too.
+        boolean withText = sizeDp[0] >= 200;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_switch);
-        v.setImageViewBitmap(SWITCH_GLOW[slot], glow);
+        v.setImageViewBitmap(SWITCH_GLOW[slot], glassCard(c, w, h, h / 2f, t, dark, on ? 0.8f : 0f, Prefs.widgetSwitchBlur(c)));
+        v.setImageViewBitmap(R.id.widget_switch_well, glassWell(c, 48, 32, dark));
         for (int i = 0; i < FRAMES; i++) {
             v.setImageViewBitmap(SWITCH_ICON[slot][i], icon[i]);
-            v.setInt(SWITCH_ICON[slot][i], "setImageAlpha", on ? 255 : 90);
+            v.setInt(SWITCH_ICON[slot][i], "setImageAlpha", on ? 255 : 110);
         }
         v.setDisplayedChild(R.id.widget_switch_glow_slots, slot);
         v.setDisplayedChild(R.id.widget_switch_icon_slots, slot);
@@ -198,7 +214,12 @@ final class IslandWidgets {
         v.setViewVisibility(R.id.widget_switch_texts, withText ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.widget_switch_space, withText ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.widget_switch_state, on ? "On · " + t.name : "Off");
-        v.setImageViewBitmap(R.id.widget_switch_toggle, toggle);
+        v.setTextColor(R.id.widget_switch_title, dark ? 0xFFFFFFFF : 0xFF1C1C1E);
+        v.setTextColor(R.id.widget_switch_state, dark ? 0x99FFFFFF : 0x993C3C43);
+        // Both states are in a flipper, so a tap cross-fades the switch instead of swapping it.
+        v.setImageViewBitmap(R.id.widget_switch_toggle_off, toggleArt(c, false));
+        v.setImageViewBitmap(R.id.widget_switch_toggle_on, toggleArt(c, true));
+        v.setDisplayedChild(R.id.widget_switch_toggle, on ? 1 : 0);
         v.setOnClickPendingIntent(android.R.id.background, broadcast(c, SwitchWidget.class, SwitchWidget.ACTION_TOGGLE));
         v.setContentDescription(android.R.id.background, "Voice Island " + (on ? "on" : "off") + ". Double-tap to switch");
         return v;
@@ -296,6 +317,24 @@ final class IslandWidgets {
         return p;
     }
 
+    /**
+     * ClearPDF's liquid-glass fringe: a thin spectrum just inside a rim, soft, strongest where the
+     * light hits (top) and at the bottom reflection. {@code shape} is the glass outline.
+     */
+    private static void spectrumRim(Canvas canvas, Path shape, float cx, float cy, float width, float alpha) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(width);
+        p.setMaskFilter(new BlurMaskFilter(width * 0.6f, BlurMaskFilter.Blur.NORMAL));
+        p.setShader(new android.graphics.SweepGradient(cx, cy,
+                new int[]{0xFF7AF0FF, 0xFF8C7BFF, 0xFFFF7AD9, 0xFFFFC46B, 0xFFB6FF8A, 0xFF7AF0FF}, null));
+        p.setAlpha(Math.round(255 * alpha));
+        int save = canvas.save();
+        canvas.clipPath(shape);
+        canvas.drawPath(shape, p);
+        canvas.restoreToCount(save);
+    }
+
     /** A crisp curved highlight along the top inside edge of a glass shape. */
     private static void topSheen(Canvas canvas, RectF r, float radius, Path clip, float strength) {
         int save = canvas.save();
@@ -319,7 +358,8 @@ final class IslandWidgets {
      */
     static Bitmap islandArt(Context c, Themes.Theme t, int wDp, int hDp, boolean bloom, float phase) {
         float dp = c.getResources().getDisplayMetrics().density;
-        float pad = bloom ? 16 * dp : 1.5f * dp;
+        // Room for the bloom's blur to fade out completely, so the picture shows no square edge.
+        float pad = bloom ? 28 * dp : 1.5f * dp;
         int bw = Math.round(wDp * dp + 2 * pad), bh = Math.round(hDp * dp + 2 * pad);
         Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(b);
@@ -343,6 +383,7 @@ final class IslandWidgets {
         drawWave(c, canvas, t, idleBox(new RectF(r.left, r.top - r.height() * 0.15f, r.right, r.bottom + r.height() * 0.15f),
                 phase, r.width() * 0.08f), clip);
         topSheen(canvas, r, radius, clip, 0.1f);
+        spectrumRim(canvas, clip, r.centerX(), r.centerY(), Math.max(1.2f, 1.6f * dp), 0.35f);
         canvas.drawRoundRect(r, radius, radius, rim(r, Math.max(1f, 1.2f * dp), 0.8f, g[2]));
         return b;
     }
@@ -410,50 +451,154 @@ final class IslandWidgets {
         canvas.restoreToCount(save);
 
         RectF bounds = new RectF(cx - r, cy - r, cx + r, cy + r);
-        canvas.drawCircle(cx, cy, r, rim(bounds, Math.max(1f, 1.4f * dp), 0.9f, g[2]));
+        spectrumRim(canvas, clip, cx, cy, Math.max(1.5f, 2.2f * dp), 0.45f);
+        // The app's glass: the top sinks in under an inner shadow, Kyant's highlight ring catches the light.
+        innerShadow(canvas, clip, bounds, r, r * 0.14f, 0.35f);
+        canvas.drawCircle(cx, cy, r, rim(bounds, Math.max(1f, 1.4f * dp), 0.6f, g[2]));
+        highlightRing(canvas, clip, bounds, Math.max(1f, 1.2f * dp), 0.75f);
         return b;
     }
 
+    // --- Liquid glass (the look of the app's bars, buttons and switches) ---------------------
+
     /**
-     * The theme card's backdrop: dark glass lit from behind by the theme's colours, strongest
-     * under the island, with a sheen at the top. Stretched to the widget's size (it is all soft).
+     * Kyant's Highlight.Default as a ring just inside {@code shape}: white where the outline faces
+     * the light from 45° (the top left, and the opposite edge), fading toward the sides, blurred by
+     * half its width.
      */
-    static Bitmap cardGlowArt(Context c, Themes.Theme t, int sizeDp) {
+    private static void highlightRing(Canvas canvas, Path shape, RectF b, float width, float alpha) {
+        int n = 25;
+        int[] cols = new int[n];
+        float[] pos = new float[n];
+        for (int i = 0; i < n; i++) {
+            double ang = 2 * Math.PI * i / (n - 1);
+            cols[i] = alpha(0xFFFFFF, (float) Math.abs(Math.cos(ang - Math.PI / 4)) * alpha);
+            pos[i] = i / (float) (n - 1);
+        }
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2 * width);
+        p.setShader(new android.graphics.SweepGradient(b.centerX(), b.centerY(), cols, pos));
+        p.setMaskFilter(new BlurMaskFilter(Math.max(0.5f, width * 0.5f), BlurMaskFilter.Blur.NORMAL));
+        int save = canvas.save();
+        canvas.clipPath(shape);
+        canvas.drawPath(shape, p);
+        canvas.restoreToCount(save);
+    }
+
+    /**
+     * ClearPDF's InnerShadow (radius {@code r}, offset {@code r} down, black at {@code alpha}): the
+     * outline blurred and shifted, painted inside the shape, so its top edge sinks in.
+     */
+    private static void innerShadow(Canvas canvas, Path shape, RectF b, float radius, float r, float alpha) {
+        Path hole = new Path();
+        hole.addRect(b.left - 4 * r, b.top - 4 * r, b.right + 4 * r, b.bottom + 4 * r, Path.Direction.CW);
+        RectF o = new RectF(b);
+        o.offset(0, r);
+        hole.addRoundRect(o, radius, radius, Path.Direction.CCW);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(alpha(0x000000, alpha));
+        p.setMaskFilter(new BlurMaskFilter(r, BlurMaskFilter.Blur.NORMAL));
+        int save = canvas.save();
+        canvas.clipPath(shape);
+        canvas.drawPath(hole, p);
+        canvas.restoreToCount(save);
+    }
+
+    /**
+     * A liquid-glass panel drawn at its exact pixel size (no stretching): see-through dark glass (light
+     * glass in light mode) lit from behind by the theme ({@code glow} 0..1, as the app's bubble
+     * throws its light), an inner shadow sinking the top edge, a top sheen, a faint rainbow fringe,
+     * a thin edge and Kyant's highlight ring. {@code frost} 0..1: from clear glass with a crisp glow
+     * to frosted glass with a soft, spread glow (a widget can't blur the home screen behind it).
+     */
+    static Bitmap glassCard(Context c, int w, int h, float radius, Themes.Theme t, boolean dark, float glow, float frost) {
+        float dp = c.getResources().getDisplayMetrics().density;
+        Bitmap b = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(b);
+        RectF r = new RectF(0.5f, 0.5f, w - 0.5f, h - 0.5f);
+        radius = Math.min(radius, Math.min(r.width(), r.height()) / 2f);
+        Path shape = new Path();
+        shape.addRoundRect(r, radius, radius, Path.Direction.CW);
+        int save = canvas.save();
+        canvas.clipPath(shape);
+        Paint base = new Paint();
+        float body = 0.3f + 0.65f * frost;
+        base.setShader(new LinearGradient(0, 0, 0, h,
+                dark ? alpha(0x2C2C31, body) : alpha(0xFFFFFF, Math.min(1f, body * 1.12f)),
+                dark ? alpha(0x151518, body) : alpha(0xECECF1, Math.min(1f, body * 1.03f)), Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, w, h, base);
+        if (glow > 0f) {
+            int[] g = glowColors(t);
+            float s = Math.min(w, h), a = (dark ? 0.30f : 0.22f) * glow, soft = s * (0.06f + 0.2f * frost);
+            blob(canvas, w * 0.22f, h * 0.42f, w * 0.3f, h * 0.3f, alpha(g[0], a), soft);
+            blob(canvas, w * 0.78f, h * 0.42f, w * 0.3f, h * 0.3f, alpha(g[2], a), soft);
+            blob(canvas, w * 0.5f, h * 1.02f, w * 0.45f, h * 0.22f, alpha(g[3], a * 0.8f), soft);
+        }
+        Paint sheen = new Paint();
+        float sh = Math.min(h * 0.45f, 60 * dp);
+        sheen.setShader(new LinearGradient(0, 0, 0, sh, alpha(0xFFFFFF, dark ? 0.09f : 0.45f), 0x00FFFFFF, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, w, sh, sheen);
+        Paint low = new Paint();
+        float lh = Math.min(h * 0.2f, 18 * dp);
+        low.setShader(new LinearGradient(0, h - lh, 0, h, 0x00FFFFFF, alpha(0xFFFFFF, dark ? 0.05f : 0.2f), Shader.TileMode.CLAMP));
+        canvas.drawRect(0, h - lh, w, h, low);
+        canvas.restoreToCount(save);
+        innerShadow(canvas, shape, r, radius, 8 * dp, dark ? 0.32f : 0.1f);
+        spectrumRim(canvas, shape, r.centerX(), r.centerY(), 2 * dp, dark ? 0.2f : 0.14f);
+        Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(Math.max(1f, 0.8f * dp));
+        edge.setColor(dark ? 0x1FFFFFFF : 0x14000000);
+        canvas.drawPath(shape, edge);
+        highlightRing(canvas, shape, r, Math.max(1f, 1f * dp), dark ? 0.55f : 0.9f);
+        return b;
+    }
+
+    /** A round glass button (the app's glass buttons) with a chevron pointing back or forward. */
+    static Bitmap glassButton(Context c, int sizeDp, boolean dark, boolean forward) {
         float dp = c.getResources().getDisplayMetrics().density;
         int s = Math.round(sizeDp * dp);
         Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(b);
-        int[] g = glowColors(t);
-        Paint base = new Paint();
-        base.setShader(new LinearGradient(0, 0, 0, s, 0xE62A2A30, 0xE6111114, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, s, s, base);
-        float cy = s * 0.38f;
-        blob(canvas, s * 0.3f, cy, s * 0.32f, s * 0.2f, alpha(g[0], 0.32f), s * 0.16f);
-        blob(canvas, s * 0.7f, cy, s * 0.32f, s * 0.2f, alpha(g[2], 0.32f), s * 0.16f);
-        blob(canvas, s * 0.5f, s * 0.95f, s * 0.45f, s * 0.15f, alpha(g[3], 0.18f), s * 0.16f);
-        Paint sheen = new Paint();
-        sheen.setShader(new LinearGradient(0, 0, 0, s * 0.25f, 0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, s, s * 0.25f, sheen);
+        RectF r = new RectF(1, 1, s - 1, s - 1);
+        Path shape = new Path();
+        shape.addOval(r, Path.Direction.CW);
+        Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
+        body.setShader(new LinearGradient(0, 0, 0, s, dark ? 0x2EFFFFFF : 0xB3FFFFFF, dark ? 0x14FFFFFF : 0x80FFFFFF, Shader.TileMode.CLAMP));
+        canvas.drawPath(shape, body);
+        innerShadow(canvas, shape, r, s / 2f, 4 * dp, dark ? 0.3f : 0.08f);
+        highlightRing(canvas, shape, r, Math.max(1f, 0.9f * dp), dark ? 0.6f : 0.9f);
+        Paint chev = new Paint(Paint.ANTI_ALIAS_FLAG);
+        chev.setStyle(Paint.Style.STROKE);
+        chev.setStrokeWidth(2f * dp);
+        chev.setStrokeCap(Paint.Cap.ROUND);
+        chev.setStrokeJoin(Paint.Join.ROUND);
+        chev.setColor(dark ? 0xFFFFFFFF : 0xFF1C1C1E);
+        float cx = s / 2f + (forward ? 1.2f : -1.2f) * dp, cy = s / 2f, k = s * 0.14f;
+        Path p = new Path();
+        float dir = forward ? 1f : -1f;
+        p.moveTo(cx - dir * k * 0.6f, cy - k);
+        p.lineTo(cx + dir * k * 0.6f, cy);
+        p.lineTo(cx - dir * k * 0.6f, cy + k);
+        canvas.drawPath(p, chev);
         return b;
     }
 
-    /** The switch capsule's backdrop: dark glass with a faint glow of the theme while it is on. */
-    static Bitmap pillGlowArt(Context c, Themes.Theme t, boolean on) {
+    /** The dark, sunken glass well the switch widget's island icon sits in. */
+    static Bitmap glassWell(Context c, int wDp, int hDp, boolean dark) {
         float dp = c.getResources().getDisplayMetrics().density;
-        int w = Math.round(180 * dp), h = Math.round(64 * dp);
+        int w = Math.round(wDp * dp), h = Math.round(hDp * dp);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(b);
-        Paint base = new Paint();
-        base.setShader(new LinearGradient(0, 0, 0, h, 0xE62A2A30, 0xE6111114, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, w, h, base);
-        if (on) {
-            int[] g = glowColors(t);
-            blob(canvas, w * 0.14f, h * 0.55f, w * 0.18f, h * 0.45f, alpha(g[0], 0.3f), h * 0.4f);
-            blob(canvas, w * 0.3f, h * 0.55f, w * 0.18f, h * 0.45f, alpha(g[2], 0.24f), h * 0.4f);
-        }
-        Paint sheen = new Paint();
-        sheen.setShader(new LinearGradient(0, 0, 0, h * 0.45f, 0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, w, h * 0.45f, sheen);
+        RectF r = new RectF(0.5f, 0.5f, w - 0.5f, h - 0.5f);
+        Path shape = new Path();
+        shape.addRoundRect(r, h / 2f, h / 2f, Path.Direction.CW);
+        Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
+        body.setColor(dark ? 0x8C000000 : 0xD9141416);
+        canvas.drawPath(shape, body);
+        innerShadow(canvas, shape, r, h / 2f, 3 * dp, 0.6f);
+        highlightRing(canvas, shape, r, Math.max(1f, 0.8f * dp), 0.35f);
         return b;
     }
 
@@ -479,26 +624,40 @@ final class IslandWidgets {
         return b;
     }
 
-    /** An iOS switch picture: green or grey track with a top sheen, white knob with a soft shadow. */
+    /**
+     * The iOS 27 switch as in the app ({@link LiquidToggle}): a 64x28 dp green or grey track with a
+     * glass sheen and a 40x24 dp white capsule thumb with a soft shadow and a lit top edge.
+     */
     static Bitmap toggleArt(Context c, boolean on) {
         float dp = c.getResources().getDisplayMetrics().density;
         float pad = 3 * dp;
-        int w = Math.round(51 * dp + 2 * pad), h = Math.round(31 * dp + 2 * pad);
+        int w = Math.round(64 * dp + 2 * pad), h = Math.round(28 * dp + 2 * pad);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(b);
         RectF r = new RectF(pad, pad, w - pad, h - pad);
         float rr = r.height() / 2f;
         Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-        track.setColor(on ? Ui.SUCCESS : 0x5C787880);
+        track.setColor(on ? 0xFF30D158 : 0x5C787880);
         canvas.drawRoundRect(r, rr, rr, track);
-        float kr = rr - 2 * dp, kx = on ? r.right - rr : r.left + rr;
+        Paint trackSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        trackSheen.setShader(new LinearGradient(0, r.top, 0, r.centerY(), 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(r, rr, rr, trackSheen);
+        float tw = 40 * dp, th = 24 * dp, inset = 2 * dp;
+        float left = on ? r.right - inset - tw : r.left + inset;
+        RectF k = new RectF(left, r.centerY() - th / 2f, left + tw, r.centerY() + th / 2f);
+        float kr = th / 2f;
         Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
         shadow.setColor(0x40000000);
         shadow.setMaskFilter(new BlurMaskFilter(2.5f * dp, BlurMaskFilter.Blur.NORMAL));
-        canvas.drawCircle(kx, r.centerY() + 1.2f * dp, kr, shadow);
+        canvas.drawRoundRect(k.left, k.top + 1.2f * dp, k.right, k.bottom + 1.2f * dp, kr, kr, shadow);
         Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
-        knob.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFFFFFFFF, 0xFFF2F2F7, Shader.TileMode.CLAMP));
-        canvas.drawCircle(kx, r.centerY(), kr, knob);
+        knob.setShader(new LinearGradient(0, k.top, 0, k.bottom, 0xFFFFFFFF, 0xFFF0F0F5, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(k, kr, kr, knob);
+        Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(Math.max(1f, 0.8f * dp));
+        edge.setShader(new LinearGradient(0, k.top, 0, k.bottom, 0x00FFFFFF, 0x14000000, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(k, kr, kr, edge);
         return b;
     }
 }

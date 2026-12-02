@@ -14,8 +14,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -95,47 +93,8 @@ final class Ui {
         return new GlassDrawable(px(radiusDp), fill, rim, Math.max(1f, 0.9f * dp));
     }
 
-    /**
-     * Kyant's InteractiveHighlight (LiquidButton): while pressed the control swells by 4 dp and
-     * leans toward the finger (rubber-banded with tanh), stretching along the drag; on release it
-     * springs back. Only observes touches, so clicks work as before.
-     */
-    <T extends View> T pressable(T v) {
-        v.setOnTouchListener(new View.OnTouchListener() {
-            private float x0, y0;
-
-            @Override public boolean onTouch(View view, android.view.MotionEvent e) {
-                float w = view.getWidth(), h = view.getHeight();
-                if (w <= 0 || h <= 0) return false;
-                switch (e.getActionMasked()) {
-                    case android.view.MotionEvent.ACTION_DOWN -> {
-                        x0 = e.getRawX();
-                        y0 = e.getRawY();
-                        float s = 1f + px(4) / h;
-                        view.animate().scaleX(s).scaleY(s).translationX(0f).translationY(0f)
-                                .setDuration(160).setInterpolator(new DecelerateInterpolator()).start();
-                    }
-                    case android.view.MotionEvent.ACTION_MOVE -> {
-                        float ox = e.getRawX() - x0, oy = e.getRawY() - y0;
-                        float max = Math.min(w, h), maxDim = Math.max(w, h);
-                        view.animate().cancel();
-                        view.setTranslationX(max * (float) Math.tanh(0.05f * ox / max));
-                        view.setTranslationY(max * (float) Math.tanh(0.05f * oy / max));
-                        double a = Math.atan2(oy, ox);
-                        float s = 1f + px(4) / h, drag = px(4) / h;
-                        view.setScaleX(s + drag * (float) Math.abs(Math.cos(a) * ox / maxDim) * Math.min(1f, w / h));
-                        view.setScaleY(s + drag * (float) Math.abs(Math.sin(a) * oy / maxDim) * Math.min(1f, h / w));
-                    }
-                    case android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
-                            view.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
-                                    .setDuration(420).setInterpolator(new OvershootInterpolator(1.8f)).start();
-                    default -> { }
-                }
-                return false;
-            }
-        });
-        return v;
-    }
+    /** Kyant's LiquidButton press: stretch toward the finger, lift above the cards, glow ({@link PressEffect}). */
+    <T extends View> T pressable(T v) { return PressEffect.attach(v); }
 
     TextView largeTitle(String s) {
         TextView t = text(s, 34, Color.WHITE, true);
@@ -288,6 +247,8 @@ final class Ui {
         LinearLayout r = new LinearLayout(c);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setPadding(px(16), px(10), px(16), px(4));
+        // The slider reaches into this padding (negative margins) so its thumb is not cut at the ends.
+        r.setClipToPadding(false);
         LinearLayout top = new LinearLayout(c);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.addView(text(label, 17, Color.WHITE, false), new LinearLayout.LayoutParams(0, WRAP, 1f));
@@ -320,8 +281,9 @@ final class Ui {
         return r;
     }
 
+    /** ClearPDF's liquid-glass tab bar ({@link GlassTabBar}). */
     Choice segmented(String key, String[] ids, String[] names, String selected) {
-        return new Segments(key, ids, names, selected);
+        return new GlassTabBar(c, key, ids, names, selected);
     }
 
     Choice cardPicker(String key, String[] ids, String[] names, String selected, Function<String, View> art) {
@@ -382,113 +344,6 @@ final class Ui {
         r.setMinimumHeight(px(52));
         r.setPadding(px(16), px(8), px(16), px(8));
         return r;
-    }
-
-    /**
-     * iOS 27 segmented control: the selected segment is a lit capsule that slides on a spring,
-     * swells as it leaves (Kyant's pressed scale) and stretches along its motion (volume kept).
-     */
-    private final class Segments implements Choice {
-        private final FrameLayout root = new FrameLayout(c);
-        private final View lens = new View(c);
-        private final String[] ids;
-        private final TextView[] items;
-        private final Spring pos = new Spring();
-        private final Spring swell = new Spring();
-        private int selected = -1;
-        private boolean placed;
-        private long last;
-        private final Runnable tick = this::step;
-
-        Segments(String key, String[] ids, String[] names, String selected) {
-            this.ids = ids;
-            FrameLayout frame = new FrameLayout(c);
-            frame.setBackground(rounded(RAISED, 100));
-            frame.setPadding(px(3), px(3), px(3), px(3)); // after setBackground, which resets padding
-            lens.setBackground(glass(100, 0xFF636366, 0.35f));
-            lens.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            frame.addView(lens, new FrameLayout.LayoutParams(0, MATCH));
-            LinearLayout seg = new LinearLayout(c);
-            seg.setOrientation(LinearLayout.HORIZONTAL);
-            items = new TextView[ids.length];
-            for (int i = 0; i < ids.length; i++) {
-                String id = ids[i];
-                TextView t = text(names[i], 14, Color.WHITE, false);
-                t.setGravity(Gravity.CENTER);
-                t.setMinHeight(px(42));
-                t.setContentDescription(names[i]);
-                t.setOnClickListener(v -> {
-                    Prefs.get(c).edit().putString(key, id).apply();
-                    select(id);
-                });
-                items[i] = t;
-                seg.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1f));
-            }
-            frame.addView(seg, new FrameLayout.LayoutParams(MATCH, WRAP));
-            // Segments share the width equally: size the lens to one and place it once laid out.
-            seg.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                if (this.selected < 0 || items[0].getWidth() == 0) return;
-                ViewGroup.LayoutParams lp = lens.getLayoutParams();
-                if (lp.width != items[0].getWidth()) {
-                    lp.width = items[0].getWidth();
-                    lens.setLayoutParams(lp);
-                }
-                if (!placed || r - l != or - ol) {
-                    placed = true;
-                    pos.snap(items[this.selected].getLeft());
-                    lens.setTranslationX(pos.x);
-                }
-            });
-            root.setPadding(px(16), px(8), px(16), px(8));
-            root.addView(frame, new FrameLayout.LayoutParams(MATCH, WRAP));
-            select(selected);
-        }
-
-        @Override public View view() { return root; }
-
-        @Override public void select(String id) {
-            for (int i = 0; i < items.length; i++) {
-                boolean on = ids[i].equals(id);
-                items[i].setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
-                items[i].setTextColor(on ? Color.WHITE : 0xCCFFFFFF);
-                items[i].setSelected(on);
-                if (on) selected = i;
-            }
-            if (!placed || selected < 0) return;
-            pos.target = items[selected].getLeft();
-            if (Prefs.reduceMotion(c)) {
-                pos.snap(pos.target);
-                lens.setTranslationX(pos.x);
-                return;
-            }
-            last = 0;
-            swell.x = 1.08f;
-            swell.v = 0f;
-            swell.target = 1f;
-            lens.removeCallbacks(tick);
-            lens.postOnAnimation(tick);
-        }
-
-        private void step() {
-            long now = SystemClock.uptimeMillis();
-            float dt = last == 0 ? 1f / 120f : Math.min(0.05f, (now - last) / 1000f);
-            last = now;
-            // A slightly underdamped spring: the lens overshoots a hair and settles in about 0.4 s.
-            pos.step(dt, 20f, 0.72f);
-            swell.step(dt, 16f, 0.6f);
-            float s = 1f + Math.min(0.35f, Math.abs(pos.v) / (2400f * dp));
-            lens.setTranslationX(pos.x);
-            lens.setScaleX(s * swell.x);
-            lens.setScaleY(swell.x / (float) Math.sqrt(s));
-            if (!pos.settled(0.5f) || !swell.settled(0.002f)) lens.postOnAnimation(tick);
-            else {
-                pos.snap(pos.target);
-                swell.snap(1f);
-                lens.setTranslationX(pos.x);
-                lens.setScaleX(1f);
-                lens.setScaleY(1f);
-            }
-        }
     }
 
     private final class Cards implements Choice {

@@ -24,6 +24,7 @@ import android.util.Log;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.animation.PathInterpolator;
 
 import java.util.Arrays;
@@ -72,6 +73,15 @@ final class IslandView extends View {
     /** Compiled on first use of 3D glass. */
     private RuntimeShader fluidEffect;
     private RuntimeShader fluidSolid;
+    /** ClearPDF Glass (ClearPdfGlass), compiled on first use. */
+    private RuntimeShader cpLens;
+    private RuntimeShader cpHighlight;
+    private RenderEffect cpVibrancy;
+    private final BlurCache cpBlur = new BlurCache(Shader.TileMode.CLAMP);
+    private final Paint cpBodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cpLightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cpHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix cpHighlightMatrix = new Matrix();
 
     private final Paint solidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bloomPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -108,6 +118,10 @@ final class IslandView extends View {
     private float sCount = 3f, sAmplitude = 1f, sSpread = 1f, sThickness = 1f, sTaper = 1f;
     private float sIntensity = 1f, sSaturation = 1f, sHue, sSpeed = 1f, sEnergy = StrandsMotion.REST;
     private float refraction = GlassProfile.REFRACTION, dispersion = GlassProfile.DISPERSION, rim = GlassProfile.RIM;
+    /** Glass extras (applyLook): edge band width and shadow strength, 1 = default. */
+    private float edge = 1f, shadowK = 1f;
+    /** Vibrancy and brightness of the wallpaper seen through the glass, baked into bitmapPaint. */
+    private final android.graphics.ColorMatrix backdropMatrix = new android.graphics.ColorMatrix();
     private boolean stretchReact = true;
     /** Jelly reaction: Strands' lean toward the pull, stretch 0..1, and its click burst. */
     private final float[] lean = new float[2];
@@ -118,6 +132,10 @@ final class IslandView extends View {
     private boolean thinkingAnim = true;
     private boolean liquid = true;
     private boolean glass3d;
+    private boolean clearPdf;
+    /** Bounce strength (Prefs.bounce): 0 no jiggle, 1 the original spring, 2 very springy. */
+    private float bounce = 1f;
+    private float cpBody = ClearPdfGlass.bodyAlpha(0f);
     private boolean reduceMotion;
     private float frost;
     private float body = GlassProfile.BODY_CLEAR;
@@ -251,6 +269,25 @@ final class IslandView extends View {
         frost = Prefs.frost(c);
         body = GlassProfile.bodyAlpha(Prefs.tint(c));
         glass3d = Prefs.glass3d(c);
+        clearPdf = Prefs.glassClearPdf(c);
+        cpBody = ClearPdfGlass.bodyAlpha(Prefs.tint(c));
+        bounce = Prefs.bounce(c);
+        edge = Math.max(0.4f, Prefs.pct(c, Prefs.GLASS_EDGE, 100));
+        shadowK = Prefs.pct(c, Prefs.GLASS_SHADOW, 100);
+        float vibrancy = Prefs.pct(c, Prefs.GLASS_VIBRANCY, 100);
+        float brightness = Prefs.pct(c, Prefs.GLASS_BRIGHTNESS, 0);
+        if (vibrancy == 1f && brightness == 0f) {
+            bitmapPaint.setColorFilter(null);
+        } else {
+            backdropMatrix.setSaturation(vibrancy);
+            float[] m = backdropMatrix.getArray();
+            float shift = 255f * 0.5f * brightness;
+            m[4] += shift;
+            m[9] += shift;
+            m[14] += shift;
+            bitmapPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(backdropMatrix));
+        }
+        backdropDirty = true;
         reduceMotion = Prefs.reduceMotion(c);
         lightTarget = Prefs.night(c) ? 0f : 1f;
         if (!lightSet) {
@@ -269,6 +306,64 @@ final class IslandView extends View {
 
     /** The orb is refracting a live backdrop right now. */
     boolean live() { return liquid && backdrop != null; }
+
+    // Android's own blur behind the window: glass without a captured backdrop (no Shizuku).
+    /** Blur radius at Clear and at Frosted; no lens here, so even Clear is a light frost. */
+    private static final float SYSTEM_BLUR_MIN_DP = 12f;
+    private static final float SYSTEM_BLUR_MAX_DP = 40f;
+    private boolean systemBlurAllowed;
+    /** Android's cross-window blur switch (off in battery saver and on some ROM settings). */
+    private boolean crossBlurOn;
+    private android.graphics.drawable.Drawable systemBlur;
+    private boolean systemBlurFailed;
+    private int systemBlurRadius = -1;
+    private float systemBlurCorner = -1f;
+    private final java.util.function.Consumer<Boolean> crossBlurListener = on -> {
+        crossBlurOn = on;
+        invalidate();
+    };
+
+    /** Allows the orb to fall back to Android's own blur when there is no live backdrop. */
+    void setSystemBlur(boolean allowed) {
+        systemBlurAllowed = allowed;
+        invalidate();
+    }
+
+    /** The orb is glass over Android's own blur right now (liquid on, no live backdrop). */
+    boolean systemGlass() {
+        if (!liquid || !systemBlurAllowed || !crossBlurOn || backdrop != null || systemBlurFailed) return false;
+        if (systemBlur == null) {
+            if (!isAttachedToWindow()) return false;
+            systemBlur = WindowInternals.backgroundBlur(this);
+            systemBlurFailed = systemBlur == null;
+        }
+        return systemBlur != null;
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        WindowManager wm = getContext().getSystemService(WindowManager.class);
+        crossBlurOn = wm.isCrossWindowBlurEnabled();
+        wm.addCrossWindowBlurEnabledListener(getContext().getMainExecutor(), crossBlurListener);
+    }
+
+    /** The blur drawable for this frame: the island's capsule, fading in with it. */
+    private void drawSystemBlur(Canvas canvas, float left, float top, float w, float h) {
+        int radius = Math.round((SYSTEM_BLUR_MIN_DP + (SYSTEM_BLUR_MAX_DP - SYSTEM_BLUR_MIN_DP) * frost) * dp);
+        if (radius != systemBlurRadius) {
+            systemBlurRadius = radius;
+            systemBlurFailed |= !WindowInternals.setBlurRadius(systemBlur, radius);
+        }
+        float corner = h / 2f;
+        if (Math.abs(corner - systemBlurCorner) > 0.5f) {
+            systemBlurCorner = corner;
+            systemBlurFailed |= !WindowInternals.setCornerRadius(systemBlur, corner);
+        }
+        systemBlur.setBounds(Math.round(left), Math.round(top), Math.round(left + w), Math.round(top + h));
+        systemBlur.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, progress))));
+        systemBlur.draw(canvas);
+    }
 
     /** New backdrop frame; {@code rect} is where it sits in this view's coordinates. */
     void setBackdrop(Bitmap frame, Rect rect) {
@@ -415,6 +510,12 @@ final class IslandView extends View {
         Choreographer.getInstance().removeFrameCallback(budgetTick);
         budgetPosted = false;
         budget.reset();
+        getContext().getSystemService(WindowManager.class).removeCrossWindowBlurEnabledListener(crossBlurListener);
+        // The blur drawable belongs to this window's ViewRootImpl.
+        systemBlur = null;
+        systemBlurFailed = false;
+        systemBlurRadius = -1;
+        systemBlurCorner = -1f;
         super.onDetachedFromWindow();
     }
 
@@ -443,6 +544,19 @@ final class IslandView extends View {
     private float axisX, axisY = 1f;
     private float lastL, lastT, lastW, lastH;
     private long lastJellyMs;
+
+    /** Demo of the release spring (Bounce slider): the bubble is let go from a downward pull. */
+    void jiggle() {
+        if (grabbed || lastH <= 0f || reduceMotion) return;
+        axisX = 0f;
+        axisY = 1f;
+        jellyX.snap(0f);
+        jellyY.x = 0.3f * lastH;
+        jellyY.v = 0f;
+        jellyY.target = 0f;
+        lastJellyMs = 0;
+        invalidate();
+    }
 
     /**
      * Handles a drag on the bubble (coordinates in this view's pixels). Returns false for a down
@@ -531,7 +645,8 @@ final class IslandView extends View {
         float dt = lastJellyMs == 0 ? 0f : Math.min(0.05f, (now - lastJellyMs) / 1000f);
         lastJellyMs = now;
         if (!grabbed) {
-            float zeta = reduceMotion ? StrandsMotion.JELLY_ZETA_REDUCED : StrandsMotion.JELLY_ZETA;
+            float zeta = reduceMotion ? StrandsMotion.JELLY_ZETA_REDUCED
+                    : StrandsMotion.bounceZeta(StrandsMotion.JELLY_ZETA, bounce);
             jellyX.step(dt, StrandsMotion.JELLY_OMEGA, zeta);
             jellyY.step(dt, StrandsMotion.JELLY_OMEGA, zeta);
         }
@@ -646,9 +761,11 @@ final class IslandView extends View {
         lastH = h;
         float n = orb ? 2f : 2f + 0.4f * Math.max(0f, Math.min(1f, progress));
         boolean use3d = glass3d && !budget.tripped();
+        boolean overBlur = !live() && systemGlass();
         path.rewind();
-        if (orb || use3d) {
-            // FluidLensShader's SDF is a capsule (a circle for the orb), so clip, shadow and bloom match it.
+        if (orb || use3d || clearPdf || overBlur) {
+            // FluidLensShader's and ClearPDF's SDFs are capsules (a circle for the orb), so clip, shadow and bloom match them;
+            // so is Android's blur region.
             path.addRoundRect(left, top, left + w, top + h, h / 2f, h / 2f, Path.Direction.CW);
         } else {
             squircle(path, left, top, w, h, n);
@@ -658,7 +775,13 @@ final class IslandView extends View {
         runBudget(use3d);
 
         drawShadow(canvas);
-        if (live()) {
+        if (overBlur) {
+            // No backdrop to bend: Android blurs what is behind, the glass's tint, light and rim go on top.
+            drawSystemBlur(canvas, left, top, w, h);
+            drawClearPdf(canvas, left, top, w, h, true);
+        } else if (clearPdf) {
+            drawClearPdf(canvas, left, top, w, h, false);
+        } else if (live()) {
             drawLive(canvas, left, top, w, h, n, use3d);
         } else {
             RuntimeShader solid = use3d ? fluidSolid : lensSolid;
@@ -734,10 +857,11 @@ final class IslandView extends View {
         s.setFloatUniform("uLightOnly", lightOnlyMode ? 1f : 0f);
         // ...and bend the light harder (Strands' refraction is capped at 1.8).
         s.setFloatUniform("uRefraction", Math.min(1.8f, refraction * (1f + 0.5f * stretch)));
+        s.setFloatUniform("uEdge", edge);
     }
 
     private void configureFluid(RuntimeShader s, float h) {
-        float edge = GlassProfile.FLUID_EDGE * h;
+        float edge = Math.min(0.3f, GlassProfile.FLUID_EDGE * this.edge) * h;
         s.setFloatUniform("uThick", edge);
         s.setFloatUniform("uZ", 2f * edge + GlassProfile.FLUID_GAP * h);
         // Fluid Glass's index of refraction is 1 + 0.5 x refraction (FLUID_IOR at the default).
@@ -788,15 +912,7 @@ final class IslandView extends View {
 
     /** Captured backdrop → optional frosted blur → Strands lens or 3D glass, clipped to the island. */
     private void drawLive(Canvas canvas, float left, float top, float w, float h, float n, boolean use3d) {
-        int cw = backdropRect.width(), ch = backdropRect.height();
-        if (backdropDirty) {
-            glassNode.setPosition(backdropRect);
-            RecordingCanvas rc = glassNode.beginRecording(cw, ch);
-            backdropDst.set(0, 0, cw, ch);
-            rc.drawBitmap(backdrop, null, backdropDst, bitmapPaint);
-            glassNode.endRecording();
-            backdropDirty = false;
-        }
+        recordBackdrop();
         RuntimeShader s = use3d ? fluidEffect : lensEffect;
         configure(s, backdropRect.left - left, backdropRect.top - top, w, h, true);
         if (use3d) configureFluid(s, h); else configureLens(s, n, false);
@@ -815,11 +931,81 @@ final class IslandView extends View {
         canvas.restore();
     }
 
+    private void recordBackdrop() {
+        if (!backdropDirty) return;
+        int cw = backdropRect.width(), ch = backdropRect.height();
+        glassNode.setPosition(backdropRect);
+        RecordingCanvas rc = glassNode.beginRecording(cw, ch);
+        backdropDst.set(0, 0, cw, ch);
+        rc.drawBitmap(backdrop, null, backdropDst, bitmapPaint);
+        glassNode.endRecording();
+        backdropDirty = false;
+    }
+
+    private void ensureClearPdf() {
+        if (cpLens != null) return;
+        cpLens = new RuntimeShader(ClearPdfGlass.LENS);
+        cpHighlight = new RuntimeShader(ClearPdfGlass.HIGHLIGHT);
+        cpVibrancy = RenderEffect.createColorFilterEffect(
+                new android.graphics.ColorMatrixColorFilter(ClearPdfGlass.vibrancyMatrix()));
+        cpLightPaint.setShader(lightOnly);
+        cpHighlightPaint.setShader(cpHighlight);
+        cpHighlightPaint.setBlendMode(BlendMode.PLUS);
+    }
+
+    /**
+     * ClearPDF Glass: backdrop → vibrancy → blur → Kyant's lens with depth and colour split, then a
+     * body tint, the strands light and Kyant's 45° specular rim on top. Without a backdrop the body
+     * is drawn opaque, unless it sits over Android's blur ({@code overBlur}).
+     */
+    private void drawClearPdf(Canvas canvas, float left, float top, float w, float h, boolean overBlur) {
+        ensureClearPdf();
+        boolean live = live();
+        if (live) {
+            recordBackdrop();
+            cpLens.setFloatUniform("uSize", w, h);
+            cpLens.setFloatUniform("uOffset", backdropRect.left - left, backdropRect.top - top);
+            cpLens.setFloatUniform("uRefractionHeight", Math.min(h / 2f, ClearPdfGlass.refractionHeight(h) * edge));
+            cpLens.setFloatUniform("uRefractionAmount",
+                    ClearPdfGlass.refractionAmount(h, Math.min(1.8f, refraction * (1f + 0.5f * stretch))));
+            cpLens.setFloatUniform("uDepthEffect", ClearPdfGlass.DEPTH_EFFECT);
+            cpLens.setFloatUniform("uChromatic", ClearPdfGlass.CHROMATIC_ABERRATION * dispersion * (1f + 1.5f * stretch));
+            if (jellyOn) cpLens.setFloatUniform("uJelly", jellyA, jellyB, jellyTx, jellyTy);
+            else cpLens.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
+            RenderEffect blurred = RenderEffect.createChainEffect(
+                    cpBlur.get(ClearPdfGlass.blurPx(frost, dp)), cpVibrancy);
+            glassNode.setRenderEffect(RenderEffect.createChainEffect(
+                    RenderEffect.createRuntimeShaderEffect(cpLens, "content"), blurred));
+            canvas.save();
+            canvas.clipPath(path);
+            if (jellyOn) canvas.concat(jellyInverse);
+            canvas.drawRenderNode(glassNode);
+            canvas.restore();
+        }
+        int shade = Math.round(255 * light);
+        cpBodyPaint.setColor(Color.rgb(shade, shade, shade));
+        cpBodyPaint.setAlpha(Math.round(255 * (live || overBlur ? cpBody : 1f)));
+        canvas.drawPath(path, cpBodyPaint);
+
+        configure(lightOnly, -left, -top, w, h, false);
+        configureLens(lightOnly, 2f, true);
+        canvas.drawPath(path, cpLightPaint);
+
+        float k = h / (ClearPdfGlass.BUTTON_HEIGHT_DP * dp);
+        cpHighlight.setFloatUniform("uSize", w, h);
+        cpHighlight.setFloatUniform("uAngle", (float) Math.toRadians(ClearPdfGlass.HIGHLIGHT_ANGLE_DEG));
+        cpHighlight.setFloatUniform("uWidth", Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * k));
+        cpHighlight.setFloatUniform("uAlpha", Math.min(1f, ClearPdfGlass.HIGHLIGHT_ALPHA * rim * (1f + 0.6f * stretch)));
+        cpHighlightMatrix.setTranslate(left, top);
+        cpHighlight.setLocalMatrix(cpHighlightMatrix);
+        canvas.drawPath(path, cpHighlightPaint);
+    }
+
     /** iOS 27 Regular glass shadow just below the island (outside it). */
     private void drawShadow(Canvas canvas) {
         float strength = intro;
-        if (strength <= 0.01f) return;
-        shadowPaint.setAlpha(Math.round(255 * GlassProfile.shadowAlpha(light) * strength));
+        if (strength <= 0.01f || shadowK <= 0f) return;
+        shadowPaint.setAlpha(Math.round(255 * Math.min(1f, GlassProfile.shadowAlpha(light) * strength * shadowK)));
         canvas.save();
         canvas.clipOutPath(path);
         canvas.translate(0f, GlassProfile.SHADOW_OFFSET_DP * dp);

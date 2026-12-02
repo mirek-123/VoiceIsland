@@ -41,6 +41,13 @@ Do not copy the Strands files out of this app to reuse or sell them as a compone
 from AndroidLiquidGlass's catalog. <https://github.com/Kyant0/AndroidLiquidGlass>
 Licensed under the Apache License, Version 2.0: <https://www.apache.org/licenses/LICENSE-2.0>
 
+## ClearPDF (Chethan616)
+
+`GlassTabBar.java` (the segmented bars) is ported from ClearPDF's `GlassTabs` (`ui/glass/Tabs.kt`)
+and its `DampedDragAnimation` (`ui/glass/Press.kt`); `ClearPdfGlass.java` is the glass of its
+buttons. <https://github.com/Chethan616/ClearPDF>
+Licensed under the Apache License, Version 2.0: <https://www.apache.org/licenses/LICENSE-2.0>
+
 ## Shizuku API (RikkaApps)
 
 `dev.rikka.shizuku:api` and `dev.rikka.shizuku:provider`. <https://github.com/RikkaApps/Shizuku-API>

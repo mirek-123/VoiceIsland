@@ -22,13 +22,17 @@ final class AdvancedPage implements SettingsNav.Page {
         LinearLayout widgets = ui.section(col, "Home-screen widgets");
         ui.add(widgets, ui.switchRow("Idle animation", Prefs.WIDGET_IDLE, false));
         ui.add(widgets, ui.switchRow("Theme change animation", Prefs.WIDGET_THEME_ANIM, true));
-        ui.footnote(col, "Idle: the strands drift and the glow breathes. Theme change: the old theme pops out and the new one pops in.");
+        ui.add(widgets, ui.sliderRow("Switch widget blur", Prefs.WIDGET_SWITCH_BLUR, 0, 100, 70,
+                v -> v == 0 ? "Clear" : v + " %", () -> IslandWidgets.updateAll(a, null)));
+        ui.footnote(col, "Idle: the strands drift and the glow breathes. Theme change: the old theme pops out and the new one pops in. "
+                + "Blur: how frosted the switch widget's glass is and how soft its glow is; the widget updates when you let go.");
         col.addView(ui.button("Reset to defaults", Ui.DESTRUCTIVE, a::confirmReset), ui.fullWidth(24));
         ui.footnote(col, "Resets every Voice Island setting. Setup (accessibility, Shizuku) is not affected.");
 
         LinearLayout credits = ui.section(col, "Credits");
         TextView ct = ui.text("Strands light after React Bits Strands by David Haz (MIT + Commons Clause).\n"
                 + "Switch and press feel after Kyant's AndroidLiquidGlass (Apache 2.0).\n"
+                + "Glass tab bar and ClearPDF Glass after Chethan616's ClearPDF (Apache 2.0).\n"
                 + "Shizuku API by RikkaApps (Apache 2.0).\n"
                 + "HiddenApiBypass by LSPosed (Apache 2.0).", 15, Color.WHITE, false);
         ct.setPadding(ui.px(16), ui.px(14), ui.px(16), ui.px(14));

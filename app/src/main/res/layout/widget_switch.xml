@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The backdrop cross-fades and the island icon pops when the theme changes (two slots each);
-  the icon's six idle frames cross-fade in a loop.
+  Liquid-glass capsule (drawn at the widget's exact size in IslandWidgets.glassCard): the island in
+  a dark glass well, the name and state, and the iOS 27 switch. The capsule cross-fades and the
+  island pops when the theme changes (two slots each); the island's six idle frames cross-fade in a
+  loop; the switch cross-fades between off and on.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
@@ -26,44 +28,58 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="10dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
 
-        <ViewFlipper
-            android:id="@+id/widget_switch_icon_slots"
-            android:layout_width="40dp"
-            android:layout_height="22dp"
-            android:layout_marginEnd="10dp"
-            android:inAnimation="@anim/widget_theme_in"
-            android:outAnimation="@anim/widget_theme_out">
+        <FrameLayout
+            android:layout_width="48dp"
+            android:layout_height="32dp">
 
-            <ViewFlipper android:id="@+id/widget_switch_idle0" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="800" android:inAnimation="@anim/widget_idle_in" android:outAnimation="@anim/widget_idle_out">
-                <ImageView android:id="@+id/widget_switch_icon_0_0" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_0_1" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_0_2" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_0_3" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_0_4" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_0_5" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <ImageView
+                android:id="@+id/widget_switch_well"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
+
+            <ViewFlipper
+                android:id="@+id/widget_switch_icon_slots"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="4dp"
+                android:inAnimation="@anim/widget_theme_in"
+                android:outAnimation="@anim/widget_theme_out">
+
+                <ViewFlipper android:id="@+id/widget_switch_idle0" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="800" android:inAnimation="@anim/widget_idle_in" android:outAnimation="@anim/widget_idle_out">
+                    <ImageView android:id="@+id/widget_switch_icon_0_0" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_0_1" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_0_2" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_0_3" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_0_4" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_0_5" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                </ViewFlipper>
+
+                <ViewFlipper android:id="@+id/widget_switch_idle1" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="800" android:inAnimation="@anim/widget_idle_in" android:outAnimation="@anim/widget_idle_out">
+                    <ImageView android:id="@+id/widget_switch_icon_1_0" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_1_1" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_1_2" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_1_3" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_1_4" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/widget_switch_icon_1_5" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                </ViewFlipper>
             </ViewFlipper>
-
-            <ViewFlipper android:id="@+id/widget_switch_idle1" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="800" android:inAnimation="@anim/widget_idle_in" android:outAnimation="@anim/widget_idle_out">
-                <ImageView android:id="@+id/widget_switch_icon_1_0" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_1_1" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_1_2" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_1_3" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_1_4" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-                <ImageView android:id="@+id/widget_switch_icon_1_5" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
-            </ViewFlipper>
-        </ViewFlipper>
+        </FrameLayout>
 
         <LinearLayout
             android:id="@+id/widget_switch_texts"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/widget_switch_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
@@ -71,7 +87,7 @@
                 android:singleLine="true"
                 android:text="@string/app_name"
                 android:textColor="#FFFFFF"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/widget_switch_state"
@@ -84,7 +100,7 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Pushes the toggle to the right when the texts are hidden (narrow widget). -->
+        <!-- Pushes the switch to the right when the texts are hidden (narrow widget). -->
         <FrameLayout
             android:id="@+id/widget_switch_space"
             android:layout_width="0dp"
@@ -92,19 +108,18 @@
             android:layout_weight="1"
             android:visibility="gone" />
 
-        <ImageView
+        <!-- Off and on pictures; flipping between them cross-fades the switch on a tap. -->
+        <ViewFlipper
             android:id="@+id/widget_switch_toggle"
-            android:layout_width="50dp"
-            android:layout_height="32dp"
+            android:layout_width="56dp"
+            android:layout_height="30dp"
             android:layout_marginStart="6dp"
             android:importantForAccessibility="no"
-            android:scaleType="fitCenter" />
-    </LinearLayout>
+            android:inAnimation="@anim/widget_fade_in"
+            android:outAnimation="@anim/widget_fade_out">
 
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_pill_rim" />
+            <ImageView android:id="@+id/widget_switch_toggle_off" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            <ImageView android:id="@+id/widget_switch_toggle_on" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+        </ViewFlipper>
+    </LinearLayout>
 </FrameLayout>

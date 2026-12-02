@@ -14,6 +14,12 @@ public final class SwitchWidget extends AppWidgetProvider {
         IslandWidgets.updateAll(c, goAsync()::finish);
     }
 
+    /** Resized: the glass is drawn at the widget's exact size. */
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle options) {
+        IslandWidgets.updateAll(c, goAsync()::finish);
+    }
+
     @Override
     public void onReceive(Context c, Intent intent) {
         if (ACTION_TOGGLE.equals(intent.getAction())) {

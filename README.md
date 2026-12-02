@@ -21,22 +21,22 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 ## Features
 
 - **Strands light:** a port of React Bits Strands, with 16 colour themes and adjustable shape, light and speed.
-- **Liquid glass:** the bubble bends and blurs the wallpaper behind it in real time (needs Shizuku), and stretches like jelly when you pull it.
+- **Liquid glass:** the bubble bends and blurs the wallpaper behind it in real time (needs Shizuku), and stretches like jelly when you pull it. Without Shizuku it is frosted glass over Android's own blur. Three glass kinds (Strands lens, 3D glass, ClearPDF Glass) with sliders for refraction, chromatic aberration, rim, vibrancy, brightness, edge depth and shadow.
 - **Thinking animation:** while the assistant works out an answer, the strands dim and two comets circle the rim.
 - **Assistants:** Xiao Ai, Gemini (its floating panel, not Google Search; tested on MIUI 14 when held on the power button), or any installed app.
 - **Shapes and sound:** iPhone island or iPad/Mac-style orb, and an optional launch sound (four synthesised styles, the Siri chime, or your own file).
-- **Home-screen widgets:**
-  - **Theme (2×2):** the island in your colours, with arrows that go through the themes.
+- **Home-screen widgets** in the same liquid glass as the app, light or dark with your phone:
+  - **Theme (2×2):** the island in your colours, with glass buttons that go through the themes.
   - **Orb (2×2):** a glass orb on your wallpaper that opens your assistant.
-  - **Switch (2×1):** turns the island on or off.
+  - **Switch (2×1):** turns the island on or off; how frosted it is has a slider under Advanced.
   - **Animations:** changing the theme pops the new one in. A slow idle animation is available too, off by default. Both have switches under Advanced.
-- **Settings in the iOS 27 style:** liquid toggles, a glass segmented control, and predictive back.
+- **Settings in the iOS 27 style:** liquid-glass switches and sliders you can grab and stretch, ClearPDF's glass tab bar, and predictive back with a blur. How the controls feel (lens, press size, stretch, speed, colour split, highlight) is adjustable under Glass.
 
 ## Requirements
 
 - Android 13 or newer.
 - **Accessibility service:** required. It is used only to notice which app owns the window on screen; no screen text is read or stored.
-- **[Shizuku](https://shizuku.rikka.app/):** optional. It is needed for the live glass and to hide HyperOS's own island while Xiao Ai is open. Without it, the bubble uses its own glass body.
+- **[Shizuku](https://shizuku.rikka.app/):** optional. It is needed for the live lens glass and to hide HyperOS's own island while Xiao Ai is open. Without it, the bubble is frosted glass over Android's blur (or its own glass body when Android's blur is off, e.g. in battery saver).
 - **Microphone:** optional. It makes the strands react to your voice. Audio never leaves the phone.
 
 ## Install
@@ -64,7 +64,7 @@ unless `app/siri-island.keystore` exists.
 ## Credits
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): React Bits Strands (MIT + Commons Clause),
-Kyant0's AndroidLiquidGlass, the Shizuku API and AndroidHiddenApiBypass (Apache 2.0).
+Kyant0's AndroidLiquidGlass, Chethan616's ClearPDF, the Shizuku API and AndroidHiddenApiBypass (Apache 2.0).
 
 Voice Island is not affiliated with Apple, Xiaomi or Google. Siri and iOS are trademarks of Apple
 Inc.; Xiao Ai is a trademark of Xiaomi; Gemini is a trademark of Google LLC.

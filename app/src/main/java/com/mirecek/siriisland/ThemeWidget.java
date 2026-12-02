@@ -15,6 +15,12 @@ public final class ThemeWidget extends AppWidgetProvider {
         IslandWidgets.updateAll(c, goAsync()::finish);
     }
 
+    /** Resized: the glass is drawn at the widget's exact size. */
+    @Override
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle options) {
+        IslandWidgets.updateAll(c, goAsync()::finish);
+    }
+
     @Override
     public void onReceive(Context c, Intent intent) {
         String action = intent.getAction();

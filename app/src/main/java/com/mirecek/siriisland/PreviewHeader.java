@@ -30,6 +30,7 @@ final class PreviewHeader extends FrameLayout {
     private final int fullHeight;
     private final int stripHeight;
     private Bitmap wallpaperBitmap;
+    private IslandLayout layout;
     private float collapse;
     private ValueAnimator anim;
 
@@ -66,7 +67,14 @@ final class PreviewHeader extends FrameLayout {
         Context c = getContext();
         island.setLiquid(Prefs.liquidGlass(c));
         island.applyLook(c);
+        layout = IslandLayout.measure(c);
         relayout();
+    }
+
+    /** Back on screen: the bubble shows its finished open state again, as the real one does while open. */
+    void resume() {
+        applyPrefs();
+        island.showStatic();
     }
 
     int heightFor(float f) { return Math.round(fullHeight + (stripHeight - fullHeight) * f); }
@@ -101,14 +109,18 @@ final class PreviewHeader extends FrameLayout {
         anim.start();
     }
 
+    /**
+     * The real bubble's geometry (IslandLayout), with the card's top edge standing in for the top of
+     * the screen. Only when the card is too short (the strip on sub-pages) is everything scaled down
+     * together, so width, height, corner shape and camera size keep the real proportions.
+     */
     private void relayout() {
         int w = island.getWidth(), h = island.getHeight();
-        if (w == 0 || h == 0) return;
-        Context c = getContext();
-        boolean orb = Prefs.orb(c);
-        float aspect = IslandView.aspect(orb);
-        float iw = Math.min(w * (orb ? 0.36f : 0.5f), (h - ui.px(14)) / aspect);
-        island.setGeometry(w / 2f, ui.px(22), ui.px(14), iw, iw * aspect, ui.px(6), true);
+        if (w == 0 || h == 0 || layout == null) return;
+        IslandLayout l = layout;
+        float k = Math.min(1f, (h - ui.px(8)) / (l.top + l.h));
+        float cx = w / 2f + (l.cx - l.screenW / 2f) * k;
+        island.setGeometry(cx, l.cy * k, l.hole * k, l.w * k, l.h * k, l.top * k, true);
         if (wallpaperBitmap == null || wallpaperBitmap.getWidth() != w) {
             wallpaperBitmap = sampleWallpaper(w, fullHeight);
             wallpaper.setImageBitmap(wallpaperBitmap);
