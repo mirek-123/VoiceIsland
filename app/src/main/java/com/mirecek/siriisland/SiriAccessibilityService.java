@@ -127,6 +127,7 @@ public final class SiriAccessibilityService extends AccessibilityService
         if (voice != null) voice.stop();
         detach();
         if (instance == this) instance = null;
+        WidgetGlass.stopLive();
         super.onDestroy();
     }
 
@@ -138,6 +139,7 @@ public final class SiriAccessibilityService extends AccessibilityService
     @Override
     public boolean onUnbind(android.content.Intent intent) {
         main.removeCallbacksAndMessages(null);
+        WidgetGlass.stopLive();
         detach();
         if (instance == this) instance = null;
         return super.onUnbind(intent);

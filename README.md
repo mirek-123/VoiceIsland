@@ -30,7 +30,7 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 - **Thinking animation:** while the assistant works out an answer, the strands dim and two comets circle the rim.
 - **Assistants:** Xiao Ai, Gemini (its floating panel, not Google Search; tested on MIUI 14 when held on the power button), or any installed app.
 - **Shapes and sound:** iPhone island or iPad/Mac-style orb, and an optional launch sound (four synthesised styles, the Siri chime, or your own file).
-- **Home-screen widgets** in liquid glass that bends and blurs your real wallpaper (needs Shizuku; frosted glass without it, or when turned off), light or dark with your phone. Settings in their own **Widgets** page:
+- **Home-screen widgets** in liquid glass that bends and blurs your real wallpaper (needs Shizuku; frosted glass without it, or when turned off), light or dark with your phone. Optional **Live** glass follows an animated or moving wallpaper 1–5 times a second while the widgets are on screen. Settings in their own **Widgets** page:
   - **Theme (2×2):** the island in your colours, with glass buttons that go through the themes.
   - **Orb (2×2):** a glass orb on your wallpaper that opens your assistant.
   - **Switch (2×1):** turns the island on or off; a slider sets how frosted it is.

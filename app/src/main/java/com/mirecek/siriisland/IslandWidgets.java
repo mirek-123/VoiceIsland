@@ -161,11 +161,8 @@ final class IslandWidgets {
     private static RemoteViews themeViews(Context c, int id, int slot, Themes.Theme t, int[] sizeDp, Bitmap[] island, boolean dark) {
         float dp = c.getResources().getDisplayMetrics().density;
         int w = Math.round(sizeDp[0] * dp), h = Math.round(sizeDp[1] * dp);
-        float radius = c.getResources().getDimension(android.R.dimen.system_app_widget_background_radius);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_theme);
-        // Liquid glass: the wallpaper behind the widget, lightly frosted and bent at the edge.
-        Bitmap glass = WidgetGlass.backdrop(c, WidgetGlass.bounds(c, id), w, h, radius, 0.15f);
-        v.setImageViewBitmap(GLOW[slot], glassCard(c, w, h, radius, t, dark, 1f, 0.7f, glass));
+        v.setImageViewBitmap(GLOW[slot], themeGlass(c, id, w, h, t, dark));
         for (int i = 0; i < FRAMES; i++) v.setImageViewBitmap(ISLAND[slot][i], island[i]);
         v.setImageViewBitmap(SWATCH[slot], swatchArt(c, t));
         v.setTextViewText(NAME[slot], t.name);
@@ -191,7 +188,9 @@ final class IslandWidgets {
         Themes.Theme t = Prefs.theme(c);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_orb);
         Bitmap glass = orbGlass(c, id);
-        Bitmap[] f = frames(c, phase -> orbArt(c, t, ORB_DP, phase, glass));
+        v.setViewVisibility(R.id.widget_orb_glass, glass != null ? View.VISIBLE : View.GONE);
+        if (glass != null) v.setImageViewBitmap(R.id.widget_orb_glass, glass);
+        Bitmap[] f = frames(c, phase -> orbArt(c, t, ORB_DP, phase, glass != null));
         for (int i = 0; i < FRAMES; i++) v.setImageViewBitmap(ORB[slot][i], f[i]);
         v.setDisplayedChild(R.id.widget_orb_slots, slot);
         idleFlippers(v, c, R.id.widget_orb_idle0, R.id.widget_orb_idle1);
@@ -203,7 +202,10 @@ final class IslandWidgets {
     /** The orb's radius as a fraction of its picture (see orbArt). */
     private static final float ORB_R = 0.31f;
 
-    /** The wallpaper behind the orb (the picture is fitCenter in the widget), through a round lens. */
+    /**
+     * The orb's liquid glass: a picture the size of the orb's (both fitCenter in the widget) with the
+     * wallpaper behind the orb bent through a round lens where the orb is. Null without a backdrop.
+     */
     private static Bitmap orbGlass(Context c, int id) {
         Rect b = WidgetGlass.bounds(c, id);
         if (b == null) return null;
@@ -212,7 +214,70 @@ final class IslandWidgets {
         Rect ball = new Rect(Math.round(b.exactCenterX() - screenR), Math.round(b.exactCenterY() - screenR),
                 Math.round(b.exactCenterX() + screenR), Math.round(b.exactCenterY() + screenR));
         int d = Math.round(2 * ORB_R * s);
-        return WidgetGlass.backdrop(c, ball, d, d, d / 2f, 0.1f);
+        Bitmap lens = WidgetGlass.backdrop(c, ball, d, d, d / 2f, 0.1f);
+        if (lens == null) return null;
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        float r = s * ORB_R;
+        Path clip = new Path();
+        clip.addCircle(s / 2f, s / 2f, r, Path.Direction.CW);
+        canvas.clipPath(clip);
+        canvas.drawBitmap(lens, null, new RectF(s / 2f - r, s / 2f - r, s / 2f + r, s / 2f + r), new Paint(Paint.FILTER_BITMAP_FLAG));
+        return out;
+    }
+
+    /** The theme widget's glass card ({@code w}×{@code h} px). */
+    private static Bitmap themeGlass(Context c, int id, int w, int h, Themes.Theme t, boolean dark) {
+        float radius = c.getResources().getDimension(android.R.dimen.system_app_widget_background_radius);
+        // Liquid glass: the wallpaper behind the widget, lightly frosted and bent at the edge.
+        Bitmap glass = WidgetGlass.backdrop(c, WidgetGlass.bounds(c, id), w, h, radius, 0.15f);
+        return glassCard(c, w, h, radius, t, dark, 1f, 0.7f, glass);
+    }
+
+    /** The switch widget's glass capsule ({@code w}×{@code h} px). */
+    private static Bitmap switchGlass(Context c, int id, int w, int h, Themes.Theme t, boolean dark, boolean on) {
+        float frost = Prefs.widgetSwitchBlur(c);
+        Bitmap glass = WidgetGlass.backdrop(c, WidgetGlass.bounds(c, id), w, h, h / 2f, frost);
+        return glassCard(c, w, h, h / 2f, t, dark, on ? 0.8f : 0f, frost, glass);
+    }
+
+    /**
+     * Live glass: redraws only the glass of widgets {@code ids} (a partial update, so the island,
+     * texts and animations stay as they are). In the background, in order with full redraws.
+     */
+    static void updateGlass(Context c, java.util.Collection<Integer> ids) {
+        Context app = c.getApplicationContext();
+        RENDER.execute(() -> {
+            AppWidgetManager m = AppWidgetManager.getInstance(app);
+            Themes.Theme t = Prefs.theme(app);
+            boolean dark = Prefs.night(app);
+            int slot = Prefs.get(app).getInt(KEY_SLOT, 0);
+            float dp = app.getResources().getDisplayMetrics().density;
+            for (int id : ids) {
+                android.appwidget.AppWidgetProviderInfo info = m.getAppWidgetInfo(id);
+                if (info == null) continue;
+                String cls = info.provider.getClassName();
+                RemoteViews v;
+                if (cls.equals(ThemeWidget.class.getName())) {
+                    int[] s = size(m, id, 170, 170);
+                    v = new RemoteViews(app.getPackageName(), R.layout.widget_theme);
+                    v.setImageViewBitmap(GLOW[slot], themeGlass(app, id, Math.round(s[0] * dp), Math.round(s[1] * dp), t, dark));
+                } else if (cls.equals(SwitchWidget.class.getName())) {
+                    int[] s = size(m, id, 250, 60);
+                    v = new RemoteViews(app.getPackageName(), R.layout.widget_switch);
+                    v.setImageViewBitmap(SWITCH_GLOW[slot], switchGlass(app, id, Math.round(s[0] * dp), Math.round(s[1] * dp),
+                            t, dark, Prefs.enabled(app)));
+                } else if (cls.equals(OrbWidget.class.getName())) {
+                    Bitmap glass = orbGlass(app, id);
+                    if (glass == null) continue;
+                    v = new RemoteViews(app.getPackageName(), R.layout.widget_orb);
+                    v.setImageViewBitmap(R.id.widget_orb_glass, glass);
+                } else {
+                    continue;
+                }
+                m.partiallyUpdateAppWidget(id, v);
+            }
+        });
     }
 
     private static RemoteViews switchViews(Context c, int id, int slot, Themes.Theme t, int[] sizeDp, Bitmap[] icon, boolean dark) {
@@ -222,9 +287,7 @@ final class IslandWidgets {
         // Narrow: island and switch; from 200 dp wide: the name and state too.
         boolean withText = sizeDp[0] >= 200;
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_switch);
-        float frost = Prefs.widgetSwitchBlur(c);
-        Bitmap glass = WidgetGlass.backdrop(c, WidgetGlass.bounds(c, id), w, h, h / 2f, frost);
-        v.setImageViewBitmap(SWITCH_GLOW[slot], glassCard(c, w, h, h / 2f, t, dark, on ? 0.8f : 0f, frost, glass));
+        v.setImageViewBitmap(SWITCH_GLOW[slot], switchGlass(c, id, w, h, t, dark, on));
         v.setImageViewBitmap(R.id.widget_switch_well, glassWell(c, 48, 32, dark));
         for (int i = 0; i < FRAMES; i++) {
             v.setImageViewBitmap(SWITCH_ICON[slot][i], icon[i]);
@@ -416,7 +479,7 @@ final class IslandWidgets {
      * edge, a crisp top highlight, a coloured reflection at the bottom and a lit rim. {@code phase}
      * (0..2π) moves the idle loop: the nebula circles, the wave drifts and breathes, the halo pulses.
      */
-    static Bitmap orbArt(Context c, Themes.Theme t, int sizeDp, float phase, Bitmap glass) {
+    static Bitmap orbArt(Context c, Themes.Theme t, int sizeDp, float phase, boolean overGlass) {
         float dp = c.getResources().getDisplayMetrics().density;
         int size = Math.round(sizeDp * dp);
         Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -433,15 +496,20 @@ final class IslandWidgets {
         shadow.setColor(0x73000000);
         shadow.setMaskFilter(new BlurMaskFilter(r * 0.12f, BlurMaskFilter.Blur.NORMAL));
         canvas.drawCircle(cx, cy + r * 0.06f, r, shadow);
+        if (overGlass) {
+            // The halo and shadow stay outside: inside, the glass below shows through.
+            Paint hole = new Paint(Paint.ANTI_ALIAS_FLAG);
+            hole.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+            canvas.drawCircle(cx, cy, r, hole);
+        }
 
         Path clip = new Path();
         clip.addCircle(cx, cy, r, Path.Direction.CW);
         int save = canvas.save();
         canvas.clipPath(clip);
         Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
-        if (glass != null) {
-            // Liquid glass: the wallpaper behind the orb, bent through it; the dark body thins to tint it.
-            canvas.drawBitmap(glass, null, new RectF(cx - r, cy - r, cx + r, cy + r), new Paint(Paint.FILTER_BITMAP_FLAG));
+        if (overGlass) {
+            // Liquid glass under the orb (widget_orb_glass): the dark body thins to tint it.
             body.setShader(new RadialGradient(cx, cy - r * 0.2f, r * 1.2f, 0x4D15151C, 0x99000000, Shader.TileMode.CLAMP));
         } else {
             body.setShader(new RadialGradient(cx, cy - r * 0.2f, r * 1.2f, 0xFF15151C, 0xFF000000, Shader.TileMode.CLAMP));

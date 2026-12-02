@@ -59,6 +59,8 @@ final class WidgetGlass {
     private static final long MIN_GAP_MS = 4000;
     /** Mean channel difference (0..255) of 8×8 thumbnails above which the wallpaper changed. */
     private static final int CHANGED = 6;
+    /** The same, live: any visible movement counts. */
+    private static final int CHANGED_LIVE = 1;
 
     /** The view that spans each widget's glass, per provider. */
     private static final Class<?>[] PROVIDERS = {ThemeWidget.class, SwitchWidget.class, OrbWidget.class};
@@ -81,27 +83,44 @@ final class WidgetGlass {
     }
 
     /**
-     * Looks for the widgets on the home screen and, when Shizuku is ready, captures the wallpaper
-     * behind them; redraws the widgets if they moved or the wallpaper changed. Main thread.
+     * Home screen shown: looks for the widgets and, when Shizuku is ready, captures the wallpaper
+     * behind them; redraws the widgets if they moved or the wallpaper changed. With live glass on,
+     * starts the live loop instead. Main thread.
      */
     static void refresh(AccessibilityService s) {
+        if (!Prefs.widgetGlass(s)) return;
+        if (Prefs.widgetLive(s)) {
+            startLive(s);
+            return;
+        }
         long now = SystemClock.uptimeMillis();
-        if (now - lastRun < MIN_GAP_MS || !Prefs.widgetGlass(s)) return;
+        if (now - lastRun < MIN_GAP_MS) return;
         IShellService shell = ShellClient.current();
         if (shell == null) {
             ShellClient.request(s, null);
             return;
         }
+        boolean[] moved = new boolean[1];
+        java.util.Set<Integer> seen = locate(s, moved);
+        if (seen.isEmpty()) return;
+        lastRun = now;
+        capture(s, shell, seen, moved[0], false);
+    }
+
+    /**
+     * Finds the widgets on the visible home screen page and stores where they are; {@code moved[0]}
+     * is set when one moved. Returns their IDs (empty: none on screen, or the launcher isn't shown).
+     */
+    private static java.util.Set<Integer> locate(AccessibilityService s, boolean[] moved) {
+        java.util.Set<Integer> visible = new java.util.HashSet<>();
         AppWidgetManager m = AppWidgetManager.getInstance(s);
-        String launcher = home(s);
         float dp = s.getResources().getDisplayMetrics().density;
-        boolean moved = false, any = false;
         SharedPreferences.Editor store = store(s).edit();
-        java.util.Map<String, List<Rect>> seen = find(s, launcher);
+        java.util.Map<String, List<Rect>> seen = find(s, home(s));
         for (int t = 0; t < PROVIDERS.length; t++) {
+            List<Rect> found = seen.get(s.getPackageName() + ":id/" + GLASS_VIEWS[t]);
+            if (found == null) continue;
             int[] ids = m.getAppWidgetIds(new ComponentName(s, PROVIDERS[t]));
-            if (ids.length == 0) continue;
-            List<Rect> found = seen.getOrDefault(s.getPackageName() + ":id/" + GLASS_VIEWS[t], java.util.Collections.emptyList());
             boolean[] used = new boolean[ids.length];
             for (Rect r : found) {
                 // Several widgets of one kind: the one whose size the launcher reported is closest.
@@ -119,22 +138,31 @@ final class WidgetGlass {
                 }
                 if (best < 0) break;
                 used[best] = true;
-                any = true;
+                visible.add(ids[best]);
                 String key = "b" + ids[best], flat = r.flattenToString();
                 if (!flat.equals(store(s).getString(key, null))) {
                     store.putString(key, flat);
-                    moved = true;
+                    moved[0] = true;
                 }
             }
         }
-        if (!any) return;
-        store.apply();
-        lastRun = now;
+        if (moved[0]) store.apply();
+        return visible;
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean capturing = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * Captures the wallpaper (launcher left out) in the background and redraws the widgets if it
+     * changed or they moved: live, only the glass of {@code ids}; otherwise everything.
+     */
+    private static void capture(AccessibilityService s, IShellService shell, java.util.Set<Integer> ids,
+            boolean moved, boolean live) {
+        if (!capturing.compareAndSet(false, true)) return;
         Rect screen = s.getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
-        // The launcher (and the bars over it) left out: just the wallpaper, as it shows.
-        String[] hide = {launcher, "StatusBar", "NavigationBar"};
+        // The launcher (and what is drawn over it) left out: just the wallpaper, as it shows.
+        String[] hide = {home(s), "StatusBar", "NavigationBar", "NotificationShade"};
         Context app = s.getApplicationContext();
-        boolean boundsChanged = moved;
         CAPTURE.execute(() -> {
             try {
                 int[] info = new int[2];
@@ -148,9 +176,14 @@ final class WidgetGlass {
                 Bitmap shot = hw.copy(Bitmap.Config.ARGB_8888, false);
                 hw.recycle();
                 Bitmap old = wallpaper(app);
-                boolean changed = boundsChanged || old == null || differs(old, shot);
-                wallpaper = shot;
+                boolean changed = moved || old == null || differs(old, shot, live ? CHANGED_LIVE : CHANGED);
                 if (!changed) return;
+                wallpaper = shot;
+                if (live) {
+                    IslandWidgets.updateGlass(app, ids);
+                    return;
+                }
+                // Kept for redraws after the app restarts (live frames are not worth writing out).
                 try (FileOutputStream out = new FileOutputStream(new File(app.getFilesDir(), FILE))) {
                     shot.compress(Bitmap.CompressFormat.PNG, 100, out);
                 }
@@ -158,8 +191,65 @@ final class WidgetGlass {
                 IslandWidgets.updateAll(app, null);
             } catch (Exception e) {
                 Log.w(TAG, "Widget glass capture failed: " + e.getMessage());
+            } finally {
+                capturing.set(false);
             }
         });
+    }
+
+    // Live glass: while the page with the widgets is on screen, capture and redraw the glass
+    // Prefs.widgetLiveRate() times a second. On another home screen page it only checks once a
+    // second whether they're back; it stops when the launcher is gone (app opened, screen off) and
+    // starts again with the next home-screen event.
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static AccessibilityService liveService;
+    private static final Runnable LIVE_TICK = WidgetGlass::liveTick;
+
+    private static void startLive(AccessibilityService s) {
+        boolean running = liveService != null;
+        liveService = s;
+        if (ShellClient.current() == null) ShellClient.request(s, null);
+        if (!running) {
+            Log.d(TAG, "Widget glass: live on");
+            MAIN.post(LIVE_TICK);
+        }
+    }
+
+    static void stopLive() {
+        if (liveService != null) Log.d(TAG, "Widget glass: live off");
+        liveService = null;
+        MAIN.removeCallbacks(LIVE_TICK);
+    }
+
+    private static void liveTick() {
+        AccessibilityService s = liveService;
+        if (s == null) return;
+        if (!Prefs.widgetGlass(s) || !Prefs.widgetLive(s)
+                || !s.getSystemService(android.os.PowerManager.class).isInteractive()) {
+            stopLive();
+            return;
+        }
+        boolean[] moved = new boolean[1];
+        java.util.Set<Integer> ids = locate(s, moved);
+        if (ids.isEmpty()) {
+            if (launcherShown(s)) MAIN.postDelayed(LIVE_TICK, 1000);
+            else stopLive();
+            return;
+        }
+        IShellService shell = ShellClient.current();
+        if (shell != null) capture(s, shell, ids, moved[0], true);
+        MAIN.postDelayed(LIVE_TICK, 1000 / Prefs.widgetLiveRate(s));
+    }
+
+    /** The launcher is in an active, on-screen window (not covered by an app). */
+    private static boolean launcherShown(AccessibilityService s) {
+        String launcher = home(s);
+        for (AccessibilityWindowInfo w : s.getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !w.isActive()) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root != null && launcher.equals(String.valueOf(root.getPackageName()))) return true;
+        }
+        return false;
     }
 
     /**
@@ -207,7 +297,7 @@ final class WidgetGlass {
         return w;
     }
 
-    private static boolean differs(Bitmap a, Bitmap b) {
+    private static boolean differs(Bitmap a, Bitmap b, int threshold) {
         Bitmap x = Bitmap.createScaledBitmap(a, 8, 8, true), y = Bitmap.createScaledBitmap(b, 8, 8, true);
         long sum = 0;
         for (int i = 0; i < 64; i++) {
@@ -215,7 +305,7 @@ final class WidgetGlass {
             sum += Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255))
                     + Math.abs((p & 255) - (q & 255));
         }
-        return sum / (64 * 3) > CHANGED;
+        return sum / (64 * 3) >= threshold;
     }
 
     /** Where widget {@code id}'s glass sits on screen, or null when it has not been seen yet. */

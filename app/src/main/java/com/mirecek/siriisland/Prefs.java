@@ -46,6 +46,9 @@ final class Prefs {
     static final String WIDGET_THEME_ANIM = "widget_theme_anim";
     /** Widgets bend the real wallpaper behind them (needs Shizuku on HyperOS); off: frosted art. */
     static final String WIDGET_GLASS = "widget_glass";
+    /** Live widget glass: redrawn while the widgets' page is on screen, WIDGET_LIVE_RATE times a second. */
+    static final String WIDGET_LIVE = "widget_live";
+    static final String WIDGET_LIVE_RATE = "widget_live_rate";
     /** Switch widget glass: 0 clear … 100 fully frosted (default 70, the theme widget's look). */
     static final String WIDGET_SWITCH_BLUR = "widget_switch_blur";
 
@@ -106,6 +109,8 @@ final class Prefs {
     static boolean liquidGlass(Context c) { return get(c).getBoolean(LIQUID_GLASS, true); }
     static boolean systemBlur(Context c) { return get(c).getBoolean(SYSTEM_BLUR, true); }
     static boolean widgetGlass(Context c) { return get(c).getBoolean(WIDGET_GLASS, true); }
+    static boolean widgetLive(Context c) { return get(c).getBoolean(WIDGET_LIVE, false); }
+    static int widgetLiveRate(Context c) { return Math.max(1, Math.min(5, get(c).getInt(WIDGET_LIVE_RATE, 3))); }
 
     static Themes.Theme theme(Context c) { return Themes.byId(get(c).getString(THEME, "rainbow")); }
 

@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  No background: the orb floats on the wallpaper. Two slots (current theme / previous theme) swap
-  with a pop when the theme changes; inside each, six idle frames cross-fade in a loop.
+  No background: the orb floats on the wallpaper. Under the orb, its liquid glass (the wallpaper
+  bent through it, see WidgetGlass), redrawn on its own so the live glass doesn't redraw the orb.
+  Two slots (current theme / previous theme) swap with a pop when the theme changes; inside each,
+  six idle frames cross-fade in a loop.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:contentDescription="Talk to your assistant">
+
+    <ImageView
+        android:id="@+id/widget_orb_glass"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
 
     <ViewFlipper
         android:id="@+id/widget_orb_slots"
