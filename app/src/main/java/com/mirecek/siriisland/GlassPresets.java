@@ -65,9 +65,10 @@ final class GlassPresets {
             // Clean and bright: a crisp rim, slightly vivid, little frost.
             new Preset("Apple", true, new int[]{15, 10, 105, 60, 140, 140, 5, 105, 80, 100, 0, 0,
                     50, 100, 100, 110, 100, 120, 100, 1, 100, 15}),
-            // Crisp clear glass: the wallpaper stays readable, a flat middle and a thin bright edge.
-            new Preset("Clear", true, new int[]{0, 0, 100, 70, 130, 110, 0, 100, 50, 80, 0, 0,
-                    70, 70, 40, 90, 70, 130, 80, 1, 60, 0}),
+            // Crisp clear glass: the text behind stays readable (a gentle lens that never folds at the rim),
+            // a thin bright edge.
+            new Preset("Clear", true, new int[]{0, 0, 35, 40, 130, 110, 0, 100, 50, 80, 0, 0,
+                    15, 70, 40, 100, 30, 130, 80, 1, 60, 0}),
             // Soft milky blur of the wallpaper with a light cool cast and hazy edges.
             new Preset("Frosted", true, new int[]{100, 30, 60, 30, 80, 115, 15, 90, 100, 70, 0xFFE6EAF2, 0,
                     35, 70, 200, 100, 130, 60, 120, 1, 150, 55}),

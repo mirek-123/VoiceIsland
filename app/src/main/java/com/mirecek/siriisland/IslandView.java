@@ -1251,7 +1251,7 @@ final class IslandView extends View {
     private void bodyColor(float[] out) {
         float a = tintColor[3] * tintK;
         for (int i = 0; i < 3; i++) {
-            float dark = lerp(0.04f, tintColor[i] * 0.45f, a);
+            float dark = lerp(tintColor[3] > 0f ? 0.04f : 0f, tintColor[i] * 0.45f, a);
             float lit = lerp(1f, tintColor[i], a * 0.6f);
             out[i] = lerp(dark, lit, light);
         }
@@ -1262,7 +1262,7 @@ final class IslandView extends View {
         return 0.2126f * bodyRgbF[0] + 0.7152f * bodyRgbF[1] + 0.0722f * bodyRgbF[2];
     }
 
-    private static float smoothstep(float a, float b, float x) {
+    static float smoothstep(float a, float b, float x) {
         float t = clamp((x - a) / (b - a), 0f, 1f);
         return t * t * (3f - 2f * t);
     }

@@ -101,7 +101,7 @@ final class PresetArt {
         float[] tc = {Color.red(v[10]) / 255f, Color.green(v[10]) / 255f, Color.blue(v[10]) / 255f};
         int[] rgb = new int[3];
         for (int i = 0; i < 3; i++) {
-            float body = light ? lerp(0.93f, tc[i], ta * 0.6f) : lerp(0.04f, tc[i] * 0.45f, ta);
+            float body = light ? lerp(0.93f, tc[i], ta * 0.6f) : lerp(tinted ? 0.04f : 0f, tc[i] * 0.45f, ta);
             rgb[i] = Math.round(255 * body);
         }
         Paint bodyP = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -111,12 +111,15 @@ final class PresetArt {
         bodyP.setAlpha(clamp255(255 * (0.4f + 0.55f * Math.max(0f, Math.min(1f, cover)))));
         cv.drawPath(shape, bodyP);
 
-        // Camera patch at the top, as on the real island.
-        float cr = bh * (light ? 0.1f : 0.17f);
+        // Camera patch at the top, as on the real island: the light-orb patch (smaller, softer) once the
+        // body is light, picked from the body's luminance like IslandView.drawCameraPatch.
+        float lum = 0.2126f * rgb[0] / 255f + 0.7152f * rgb[1] / 255f + 0.0722f * rgb[2] / 255f;
+        float patchLight = IslandView.smoothstep(0.35f, 0.6f, lum);
+        float cr = bh * lerp(0.17f, 0.1f, patchLight);
         Paint cam = new Paint(Paint.ANTI_ALIAS_FLAG);
         cam.setShader(new RadialGradient(bub.centerX(), bub.top + bh * 0.15f, cr,
                 new int[]{0xF0000000, 0xB0000000, 0x00000000}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
-        cam.setAlpha(light ? 190 : 255);
+        cam.setAlpha(clamp255(lerp(255f, 190f, patchLight)));
         cv.drawCircle(bub.centerX(), bub.top + bh * 0.15f, cr, cam);
 
         // The Siri strands as a glow strip across the middle: blue, cyan, white, orange from left to right.
