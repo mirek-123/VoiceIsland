@@ -71,6 +71,29 @@ final class Prefs {
     static final String GLASS_3D = "3d";
     /** Kyant's AndroidLiquidGlass lens as in ClearPDF's buttons (ClearPdfGlass). */
     static final String GLASS_CLEARPDF = "clearpdf";
+    /** iOS 27 Liquid Glass (a ball lens with a darkened edge and two-sided speculars). */
+    static final String GLASS_IOS27 = "ios27";
+    /** iOS 27 glass: 0 Clear .. 100 Tinted. */
+    static final String IOS27_TINTED = "ios27_tinted";
+    /** Island glass colours, ARGB; 0 = Auto (today's colours). */
+    static final String GLASS_TINT_COLOR = "glass_tint_color";
+    static final String GLASS_RIM_COLOR = "glass_rim_color";
+    /** The rim light follows the phone's tilt. */
+    static final String GLASS_TILT_LIGHT = "glass_tilt_light";
+    /** Strands lens options (percent; curve 50 = today). */
+    static final String STRANDS_CURVE = "strands_curve";
+    static final String STRANDS_FILL = "strands_fill";
+    static final String STRANDS_HAZE = "strands_haze";
+    /** 3D glass options (percent, 100 = today). */
+    static final String G3D_IOR = "g3d_ior";
+    static final String G3D_THICK = "g3d_thick";
+    static final String G3D_REFLECTION = "g3d_reflection";
+    /** ClearPDF Glass options (percent, 100 = today; depth effect on = today). */
+    static final String CPDF_HEIGHT = "cpdf_height";
+    static final String CPDF_DEPTH = "cpdf_depth";
+    static final String CPDF_WIDTH = "cpdf_width";
+    /** The user's saved glass presets, JSON (see GlassPresets). Kept by Reset to defaults. */
+    static final String GLASS_PRESETS_USER = "glass_presets_user";
     /** Bounce / jiggle strength for every glass style, 0..200 % (100 = the original feel). */
     static final String BOUNCE = "bounce_percent";
     static final String STYLE_STRANDS = "strands";
@@ -191,6 +214,11 @@ final class Prefs {
     static boolean glass3d(Context c) { return GLASS_3D.equals(glassKind(c)); }
 
     static boolean glassClearPdf(Context c) { return GLASS_CLEARPDF.equals(glassKind(c)); }
+
+    static boolean glassIos27(Context c) { return GLASS_IOS27.equals(glassKind(c)); }
+
+    /** Off under Reduce Motion: the light stays put. */
+    static boolean tiltLight(Context c) { return get(c).getBoolean(GLASS_TILT_LIGHT, false) && !reduceMotion(c); }
 
     static String glassKind(Context c) { return get(c).getString(GLASS_KIND, GLASS_STRANDS); }
 
