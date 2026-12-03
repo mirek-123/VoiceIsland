@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 
 /**
@@ -23,7 +24,8 @@ final class PresetArt {
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(out);
         Paint wp = new Paint(Paint.FILTER_BITMAP_FLAG);
-        if (wallpaper != null) cv.drawBitmap(wallpaper, null, new RectF(0, 0, w, h), wp);
+        Rect src = wallpaper != null ? centreCrop(wallpaper, w, h) : null;
+        if (wallpaper != null) cv.drawBitmap(wallpaper, src, new RectF(0, 0, w, h), wp);
         else cv.drawColor(0xFF1C1C1E);
 
         float pw = w * 0.72f, ph = h * 0.36f;
@@ -39,7 +41,8 @@ final class PresetArt {
         // Backdrop through the glass: blurred by frost (v[0]), vibrancy (v[5]) and brightness (v[6]).
         if (wallpaper != null) {
             int down = Math.max(1, Math.round(1 + v[0] / 100f * 10));
-            Bitmap small = Bitmap.createScaledBitmap(wallpaper, Math.max(1, w / down), Math.max(1, h / down), true);
+            // Frost 0 draws the source directly; otherwise a down-scaled copy of the cropped area is the blur.
+            Bitmap small = down == 1 ? null : blurSource(wallpaper, src, Math.max(1, w / down), Math.max(1, h / down));
             ColorMatrix m = new ColorMatrix();
             m.setSaturation(v[5] / 100f);
             float shift = 255f * 0.5f * v[6] / 100f;
@@ -51,8 +54,10 @@ final class PresetArt {
             android.graphics.Path clip = new android.graphics.Path();
             clip.addRoundRect(pill, r, r, android.graphics.Path.Direction.CW);
             cv.clipPath(clip);
-            cv.drawBitmap(small, null, new RectF(0, 0, w, h), bp);
+            if (small != null) cv.drawBitmap(small, null, new RectF(0, 0, w, h), bp);
+            else cv.drawBitmap(wallpaper, src, new RectF(0, 0, w, h), bp);
             cv.restore();
+            if (small != null) small.recycle();
         }
 
         // Body: tint colour (v[10], 0 = the dark body) at the Glass tint strength (v[1]).
@@ -71,5 +76,23 @@ final class PresetArt {
         rim.setAlpha(Math.round(Math.min(255f, 150f * v[4] / 100f)));
         cv.drawRoundRect(pill, r, r, rim);
         return out;
+    }
+
+    /** The largest centred rectangle of the wallpaper with the aspect ratio of w x h. */
+    private static Rect centreCrop(Bitmap b, int w, int h) {
+        int bw = b.getWidth(), bh = b.getHeight();
+        int cw = bw, ch = bh;
+        if ((long) bw * h > (long) bh * w) cw = Math.max(1, Math.round(bh * (float) w / h));
+        else ch = Math.max(1, Math.round(bw * (float) h / w));
+        int l = (bw - cw) / 2, t = (bh - ch) / 2;
+        return new Rect(l, t, l + cw, t + ch);
+    }
+
+    /** The cropped area scaled to w x h; always a new bitmap (never the wallpaper itself), so it can be recycled. */
+    private static Bitmap blurSource(Bitmap wallpaper, Rect crop, int w, int h) {
+        Bitmap area = Bitmap.createBitmap(wallpaper, crop.left, crop.top, crop.width(), crop.height());
+        Bitmap s = Bitmap.createScaledBitmap(area, w, h, true);
+        if (area != wallpaper && area != s) area.recycle();
+        return s == wallpaper ? Bitmap.createBitmap(s) : s;
     }
 }

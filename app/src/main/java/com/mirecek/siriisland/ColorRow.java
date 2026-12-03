@@ -1,7 +1,9 @@
 package com.mirecek.siriisland;
 
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.View;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -18,16 +20,22 @@ final class ColorRow {
             0xFFFF453A, 0xFFFF9F0A, 0xFFFFD60A, 0xFF30D158, 0xFF40C8E0};
     private static final String[] NAMES = {"Auto", "White", "Black", "Blue", "Purple", "Pink", "Red",
             "Orange", "Yellow", "Green", "Teal"};
+    private static final int CUSTOM = SWATCHES.length;
+    private static final int CUSTOM_GREY = 0xFF8E8E93;
 
     private final Ui ui;
     private final String key;
     private final LinearLayout root;
     private final View dot;
+    private final GradientDrawable dotFill;
+    private final Drawable dotAuto;
     private final TextView value;
     private final LinearLayout picker;
     private final LinearLayout custom;
     private final SeekBar hue, bright;
     private final View[] swatchViews = new View[SWATCHES.length + 1];
+    private final Drawable[] plain = new Drawable[SWATCHES.length + 1];
+    private final Drawable[] ringed = new Drawable[SWATCHES.length + 1];
 
     ColorRow(Ui ui, String label, String key) {
         this.ui = ui;
@@ -39,6 +47,8 @@ final class ColorRow {
         LinearLayout customView = new LinearLayout(ui.c);
         picker = pickerView;
         custom = customView;
+        dotFill = fill(0);
+        dotAuto = autoDrawable();
 
         LinearLayout row = new LinearLayout(ui.c);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -61,13 +71,25 @@ final class ColorRow {
         LinearLayout strip = new LinearLayout(ui.c);
         strip.setPadding(ui.px(12), ui.px(4), ui.px(12), ui.px(10));
         for (int i = 0; i <= SWATCHES.length; i++) {
-            boolean isCustom = i == SWATCHES.length;
-            int color = isCustom ? -2 : SWATCHES[i];
-            View s = swatch(isCustom ? 0xFF8E8E93 : color, color == 0);
+            boolean isCustom = i == CUSTOM;
+            int color = isCustom ? 0 : SWATCHES[i];
+            boolean auto = !isCustom && color == 0;
+            Drawable base = auto ? autoDrawable() : fill(isCustom ? CUSTOM_GREY : color);
+            plain[i] = base;
+            ringed[i] = ringed(auto ? autoDrawable() : fill(isCustom ? CUSTOM_GREY : color));
+            View s = new View(ui.c);
+            s.setBackground(base);
+            ui.pressable(s);
             s.setContentDescription(isCustom ? "Custom" : NAMES[i]);
             s.setOnClickListener(v -> {
-                if (isCustom) customView.setVisibility(View.VISIBLE);
-                else { customView.setVisibility(View.GONE); put(color); }
+                if (isCustom) {
+                    customView.setVisibility(View.VISIBLE);
+                    openCustom();
+                } else {
+                    customView.setVisibility(View.GONE);
+                    Prefs.get(ui.c).edit().putInt(key, color).apply();
+                    refresh();
+                }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.px(36), ui.px(36));
             lp.setMarginEnd(ui.px(8));
@@ -90,25 +112,45 @@ final class ColorRow {
 
     View view() { return root; }
 
-    /** Re-reads the pref (after a preset or reset). */
+    /** Re-reads the pref (after a preset or reset): updates the row, the swatches and the Custom sliders. */
     void refresh() {
-        int c = Prefs.get(ui.c).getInt(key, 0);
-        dot.setBackground(dotDrawable(c));
-        String name = "Custom";
-        for (int i = 0; i < SWATCHES.length; i++) if (SWATCHES[i] == c) name = NAMES[i];
-        value.setText(name);
-        for (int i = 0; i < SWATCHES.length; i++) swatchViews[i].setSelected(SWATCHES[i] == c);
-        if (c != 0) {
-            float[] hsv = new float[3];
-            Color.colorToHSV(c, hsv);
-            hue.setProgress(Math.round(hsv[0]));
-            bright.setProgress(Math.round(hsv[2] * 100));
-        }
+        showValue();
+        syncSliders();
     }
 
-    private void put(int color) {
-        Prefs.get(ui.c).edit().putInt(key, color).apply();
-        refresh();
+    /** Row label, dot and swatch selection from the stored colour; leaves the sliders alone. */
+    private void showValue() {
+        int c = Prefs.get(ui.c).getInt(key, 0);
+        String name = "Custom";
+        boolean known = false;
+        for (int i = 0; i < SWATCHES.length; i++) if (SWATCHES[i] == c) { name = NAMES[i]; known = true; }
+        value.setText(name);
+        if (c == 0) dot.setBackground(dotAuto);
+        else { dotFill.setColor(c); dot.setBackground(dotFill); }
+        for (int i = 0; i < SWATCHES.length; i++) mark(i, SWATCHES[i] == c);
+        mark(CUSTOM, !known);
+    }
+
+    private void mark(int i, boolean on) {
+        if (swatchViews[i].isSelected() == on && swatchViews[i].getBackground() != null) return;
+        swatchViews[i].setSelected(on);
+        swatchViews[i].setBackground(on ? ringed[i] : plain[i]);
+    }
+
+    /** From Auto there is no colour to show: start at a blue, full brightness; nothing is stored until a drag. */
+    private void openCustom() {
+        if (Prefs.get(ui.c).getInt(key, 0) == 0) { hue.setProgress(210); bright.setProgress(100); }
+        else syncSliders();
+    }
+
+    /** Moves the Hue / Brightness sliders to the stored colour (not while the user drags them). */
+    private void syncSliders() {
+        int c = Prefs.get(ui.c).getInt(key, 0);
+        if (c == 0) return;
+        float[] hsv = new float[3];
+        Color.colorToHSV(c, hsv);
+        hue.setProgress(Math.round(hsv[0]));
+        bright.setProgress(Math.round(hsv[2] * 100));
     }
 
     private SeekBar slider(LinearLayout parent, String label, int max) {
@@ -122,8 +164,10 @@ final class ColorRow {
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
                 if (!user) return;
-                // Never 0 (that is Auto): full alpha keeps the value non-zero.
-                put(Color.HSVToColor(new float[]{hue.getProgress(), 0.8f, Math.max(0.02f, bright.getProgress() / 100f)}));
+                // HSVToColor is opaque and never 0 (that is Auto). The sliders keep the finger's value.
+                int color = Color.HSVToColor(new float[]{hue.getProgress(), 0.8f, Math.max(0.02f, bright.getProgress() / 100f)});
+                Prefs.get(ui.c).edit().putInt(key, color).apply();
+                showValue();
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -132,19 +176,24 @@ final class ColorRow {
         return bar;
     }
 
-    private View swatch(int color, boolean auto) {
-        View v = new View(ui.c);
-        v.setBackground(auto ? autoDrawable() : dotDrawable(color));
-        return ui.pressable(v);
-    }
-
-    private GradientDrawable dotDrawable(int color) {
+    private GradientDrawable fill(int color) {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
-        if (color == 0) return autoDrawable();
         d.setColor(color);
         d.setStroke(ui.px(1), 0x33FFFFFF);
         return d;
+    }
+
+    /** Selected look: a 2 dp white ring around the colour, which is inset so the ring stays visible on white. */
+    private Drawable ringed(Drawable inner) {
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setColor(Color.TRANSPARENT);
+        ring.setStroke(ui.px(2), Color.WHITE);
+        LayerDrawable l = new LayerDrawable(new Drawable[]{ring, inner});
+        int in = ui.px(5);
+        l.setLayerInset(1, in, in, in, in);
+        return l;
     }
 
     /** Auto: a rainbow ring (the theme's colours). */
