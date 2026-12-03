@@ -25,6 +25,7 @@ final class GlassPage implements SettingsNav.Page {
     private Ui.Choice presets;
     private String presetSig = "";
     private final ColorRow tintColor, rimColor;
+    private final View frostRow, tintedRow;
     private final LinearLayout typeOptions;
     private String typeShown = "";
 
@@ -44,13 +45,22 @@ final class GlassPage implements SettingsNav.Page {
         ui.footnote(col, "Liquid glass bends what's behind the island through a lens (needs Shizuku; Android blur stands in until it runs). "
                 + "Android blur only blurs it, without bending, and needs no Shizuku. Off: the island's own body.");
         LinearLayout k = ui.section(col, "Glass");
-        kind = ui.segmented(Prefs.GLASS_KIND, new String[]{Prefs.GLASS_STRANDS, Prefs.GLASS_3D, Prefs.GLASS_CLEARPDF},
-                new String[]{"Strands lens", "3D glass", "ClearPDF Glass"}, Prefs.glassKind(a));
+        kind = ui.segmented(Prefs.GLASS_KIND,
+                new String[]{Prefs.GLASS_STRANDS, Prefs.GLASS_3D, Prefs.GLASS_CLEARPDF, Prefs.GLASS_IOS27},
+                new String[]{"Strands", "3D glass", "ClearPDF", "iOS 27"}, Prefs.glassKind(a));
         k.addView(kind.view());
-        ui.footnote(col, "ClearPDF Glass is the glass of ClearPDF's buttons: a clear lens with a rainbow edge and a bright rim. 3D glass switches back to the Strands lens on its own if your phone can't keep up.");
+        ui.footnote(col, "ClearPDF Glass is the glass of ClearPDF's buttons: a clear lens with a rainbow edge and a bright rim. iOS 27 copies Apple's Liquid Glass: a ball lens with a darkened edge and bright highlights. 3D glass and iOS 27 switch back to the Strands lens on their own if your phone can't keep up.");
         LinearLayout g = ui.section(col, null);
-        ui.add(g, ui.sliderRow("Clear ↔ Frosted", Prefs.GLASS_FROST, 0, 100, 0,
-                v -> v == 0 ? "Clear" : v == 100 ? "Frosted" : v + " %", a::previewQuietly));
+        // One row slot, so the hairline above it stays whichever of the two sliders shows.
+        LinearLayout clearRow = new LinearLayout(a);
+        clearRow.setOrientation(LinearLayout.VERTICAL);
+        frostRow = ui.sliderRow("Clear ↔ Frosted", Prefs.GLASS_FROST, 0, 100, 0,
+                v -> v == 0 ? "Clear" : v == 100 ? "Frosted" : v + " %", a::previewQuietly);
+        tintedRow = ui.sliderRow("Clear ↔ Tinted", Prefs.IOS27_TINTED, 0, 100, 30,
+                v -> v == 0 ? "Clear" : v == 100 ? "Tinted" : v + " %", a::previewQuietly);
+        clearRow.addView(frostRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        clearRow.addView(tintedRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        ui.add(g, clearRow);
         ui.add(g, ui.sliderRow("Glass tint", Prefs.TINT_PERCENT, 0, 90, 0, v -> v + " %", a::previewQuietly));
         note = ui.footnote(col, "");
 
@@ -249,6 +259,9 @@ final class GlassPage implements SettingsNav.Page {
     @Override public void refresh() {
         refreshPresets();
         tintColor.refresh();
+        boolean isIos27 = Prefs.glassIos27(a);
+        frostRow.setVisibility(isIos27 ? View.GONE : View.VISIBLE);
+        tintedRow.setVisibility(isIos27 ? View.VISIBLE : View.GONE);
         rimColor.refresh();
         refreshTypeOptions();
         kind.select(Prefs.glassKind(a));

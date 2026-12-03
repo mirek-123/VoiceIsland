@@ -14,6 +14,19 @@ final class GlassProfile {
     /** Clear ↔ Frosted at 100 %: iOS 27 medium backdrop blur. */
     static final float FROSTED_BLUR_DP = 15f;
 
+    /** iOS 27 glass (spec §5.3): starting values, tuned against the reference screenshots. */
+    static final float IOS27_BLUR_DP = 2f;
+    static final float IOS27_SATURATION = 1.2f;
+    /** Dark outline just outside the glass (iOS 27's darkened edge): width dp, alpha dark/light mode. */
+    static final float IOS27_EDGE_DP = 1f;
+    static final float IOS27_EDGE_ALPHA_DARK = 0.18f;
+    static final float IOS27_EDGE_ALPHA_LIGHT = 0.25f;
+    /** Lens depth at the closed pill (0) and at the open bubble (1): thicker when larger. */
+    static final float IOS27_DEPTH_SMALL = 0.55f;
+    static final float IOS27_DEPTH_LARGE = 1f;
+    /** Touch glow: fade-out after release, ms. */
+    static final long IOS27_TOUCH_FADE_MS = 300;
+
     /** Strands' refraction, dispersion and rim at their React Bits defaults. */
     static final float REFRACTION = 1f;
     static final float DISPERSION = 1f;

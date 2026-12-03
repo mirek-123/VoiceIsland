@@ -141,6 +141,16 @@ final class IslandView extends View {
     private boolean liquid = true;
     private boolean glass3d;
     private boolean clearPdf;
+    /** iOS 27 glass (Ios27GlassShader); {@link #ios27Look} is false while the frame budget has fallen back. */
+    private boolean ios27;
+    private boolean ios27Look;
+    private float ios27Tinted = 0.3f;
+    private RuntimeShader ios27Effect, ios27Solid;
+    private RenderEffect ios27Saturate, ios27Diffuse;
+    private float ios27DiffuseRadius = -1f;
+    private final float[] touchUniform = new float[4];
+    private long touchReleasedMs = -1;
+    private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Bounce strength (Prefs.bounce): 0 no jiggle, 1 the original spring, 2 very springy. */
     private float bounce = 1f;
     private float cpBody = ClearPdfGlass.bodyAlpha(0f);
@@ -211,9 +221,9 @@ final class IslandView extends View {
     private final Choreographer.FrameCallback budgetTick = new Choreographer.FrameCallback() {
         @Override public void doFrame(long nanos) {
             budgetPosted = false;
-            if (!glass3d || budget.tripped() || !isAttachedToWindow()) return;
+            if (!(glass3d || ios27) || budget.tripped() || !isAttachedToWindow()) return;
             if (budget.frame(nanos)) {
-                Log.w(TAG, "3D glass is over the frame budget; using the Strands lens until the bubble closes");
+                Log.w(TAG, "Glass is over the frame budget; using the Strands lens until the bubble closes");
                 invalidate();
                 return;
             }
@@ -230,6 +240,7 @@ final class IslandView extends View {
         bloomBelowPaint.setBlendMode(BlendMode.SCREEN);
         shadowPaint.setColor(Color.BLACK);
         shadowPaint.setMaskFilter(new BlurMaskFilter(GlassProfile.SHADOW_SIGMA_DP * dp, BlurMaskFilter.Blur.NORMAL));
+        edgePaint.setStyle(Paint.Style.STROKE);
         lensSolid.setInputShader("content", noContent);
         lightOnly.setInputShader("content", noContent);
         setTheme(Themes.ALL[0]);
@@ -293,6 +304,8 @@ final class IslandView extends View {
         body = GlassProfile.bodyAlpha(Prefs.tint(c));
         glass3d = Prefs.glass3d(c);
         clearPdf = Prefs.glassClearPdf(c);
+        ios27 = Prefs.glassIos27(c);
+        ios27Tinted = Prefs.pct(c, Prefs.IOS27_TINTED, 30);
         cpBody = ClearPdfGlass.bodyAlpha(Prefs.tint(c));
         bounce = Prefs.bounce(c);
         edge = Math.max(0.4f, Prefs.pct(c, Prefs.GLASS_EDGE, 100));
@@ -618,6 +631,8 @@ final class IslandView extends View {
                         || e.getX() < lastL - slack || e.getX() > lastL + lastW + slack
                         || e.getY() < lastT - slack || e.getY() > lastT + lastH + slack) return false;
                 grabbed = true;
+                touchUniform[0] = e.getX() - lastL;
+                touchUniform[1] = e.getY() - lastT;
                 grabPointerId = e.getPointerId(e.getActionIndex());
                 if (!reduceMotion) click[1] += StrandsMotion.CLICK_KICK;
                 burst = Math.min(1.2f, burst + 0.9f);
@@ -633,6 +648,8 @@ final class IslandView extends View {
                 int idx = e.findPointerIndex(grabPointerId);
                 if (idx < 0) return true;
                 float px = e.getX(idx), py = e.getY(idx);
+                touchUniform[0] = px - lastL;
+                touchUniform[1] = py - lastT;
                 float nx = band(px - grabX), ny = band(py - grabY);
                 float dt = Math.max(0.004f, (e.getEventTime() - lastMoveMs) / 1000f);
                 lastMoveMs = e.getEventTime();
@@ -660,6 +677,7 @@ final class IslandView extends View {
     /** Ends the drag; a finger that rested for STALE_MOVE_MS before lifting releases without speed. */
     private void releaseGrab(long eventTime) {
         grabbed = false;
+        touchReleasedMs = SystemClock.uptimeMillis();
         grabPointerId = -1;
         if (eventTime - lastMoveMs > STALE_MOVE_MS) jellyX.v = jellyY.v = 0f;
         postInvalidateOnAnimation();
@@ -808,11 +826,13 @@ final class IslandView extends View {
         lastH = h;
         float n = orb ? 2f : 2f + 0.4f * Math.max(0f, Math.min(1f, progress));
         boolean use3d = glass3d && !budget.tripped();
+        boolean useIos27 = ios27 && !budget.tripped();
         boolean previewBlur = blurOnly && live();
         boolean overBlur = previewBlur || (!live() && systemGlass());
+        ios27Look = ios27 && (useIos27 || overBlur);
         path.rewind();
-        if (orb || use3d || clearPdf || overBlur) {
-            // FluidLensShader's and ClearPDF's SDFs are capsules (a circle for the orb), so clip, shadow and bloom match them;
+        if (orb || use3d || clearPdf || useIos27 || overBlur) {
+            // FluidLensShader's, ClearPDF's and iOS 27's SDFs are capsules (a circle for the orb), so clip, shadow and bloom match them;
             // so is Android's blur region.
             path.addRoundRect(left, top, left + w, top + h, h / 2f, h / 2f, Path.Direction.CW);
         } else {
@@ -820,7 +840,7 @@ final class IslandView extends View {
         }
 
         if (use3d) ensureFluid();
-        runBudget(use3d);
+        runBudget(use3d || useIos27);
 
         drawShadow(canvas);
         if (overBlur) {
@@ -828,6 +848,8 @@ final class IslandView extends View {
             if (previewBlur) drawBlurredBackdrop(canvas);
             else drawSystemBlur(canvas, left, top, w, h);
             drawClearPdf(canvas, left, top, w, h, true);
+        } else if (useIos27) {
+            drawIos27(canvas, left, top, w, h);
         } else if (clearPdf) {
             drawClearPdf(canvas, left, top, w, h, false);
         } else if (live()) {
@@ -839,9 +861,79 @@ final class IslandView extends View {
             solidPaint.setShader(solid);
             canvas.drawPath(path, solidPaint);
         }
+        if (ios27Look) drawDarkEdge(canvas);
         drawCameraPatch(canvas);
         drawBloom(canvas, left, top, w, h, n);
         postInvalidateOnAnimation();
+    }
+
+    private void ensureIos27() {
+        if (ios27Effect != null) return;
+        ios27Effect = new RuntimeShader(Ios27GlassShader.SOURCE);
+        ios27Solid = new RuntimeShader(Ios27GlassShader.SOURCE);
+        ios27Solid.setInputShader("content", noContent);
+        android.graphics.ColorMatrix sat = new android.graphics.ColorMatrix();
+        sat.setSaturation(GlassProfile.IOS27_SATURATION);
+        ios27Saturate = RenderEffect.createColorFilterEffect(new android.graphics.ColorMatrixColorFilter(sat));
+    }
+
+    /** Uniforms of Ios27GlassShader beyond the shared ones that configure() sets. */
+    private void configureIos27(RuntimeShader s) {
+        s.setFloatUniform("uRefraction", Math.min(1.8f, refraction * (1f + 0.5f * stretch)));
+        s.setFloatUniform("uEdge", edge);
+        s.setFloatUniform("uDepth", lerp(GlassProfile.IOS27_DEPTH_SMALL, GlassProfile.IOS27_DEPTH_LARGE,
+                Math.max(0f, Math.min(1f, progress))));
+        s.setFloatUniform("uTinted", ios27Tinted);
+        float touchGlow = 0f;
+        if (grabbed) touchGlow = 1f;
+        else if (touchReleasedMs >= 0) {
+            long dt = SystemClock.uptimeMillis() - touchReleasedMs;
+            touchGlow = Math.max(0f, 1f - dt / (float) GlassProfile.IOS27_TOUCH_FADE_MS);
+            if (touchGlow == 0f) touchReleasedMs = -1;
+        }
+        touchUniform[2] = touchGlow;
+        s.setFloatUniform("uTouch", touchUniform);
+    }
+
+    /** iOS 27 glass: backdrop -> light diffusion -> ball lens (or the solid body without a backdrop). */
+    private void drawIos27(Canvas canvas, float left, float top, float w, float h) {
+        ensureIos27();
+        if (live()) {
+            recordBackdrop();
+            configure(ios27Effect, backdropRect.left - left, backdropRect.top - top, w, h, true);
+            configureIos27(ios27Effect);
+            if (jellyOn) ios27Effect.setFloatUniform("uJelly", jellyA, jellyB, jellyTx, jellyTy);
+            float blur = (GlassProfile.IOS27_BLUR_DP + GlassProfile.blurDp(frost)) * dp;
+            if (ios27Diffuse == null || blur != ios27DiffuseRadius) {
+                ios27Diffuse = RenderEffect.createChainEffect(ios27Saturate, frostBlur.get(blur));
+                ios27DiffuseRadius = blur;
+            }
+            glassNode.setRenderEffect(RenderEffect.createChainEffect(
+                    RenderEffect.createRuntimeShaderEffect(ios27Effect, "content"), ios27Diffuse));
+            canvas.save();
+            canvas.clipPath(path);
+            if (jellyOn) canvas.concat(jellyInverse);
+            canvas.drawRenderNode(glassNode);
+            canvas.restore();
+        } else {
+            configure(ios27Solid, -left, -top, w, h, false);
+            configureIos27(ios27Solid);
+            solidPaint.setShader(ios27Solid);
+            canvas.drawPath(path, solidPaint);
+        }
+    }
+
+    /** iOS 27's darkened edge: a hairline just outside the glass. */
+    private void drawDarkEdge(Canvas canvas) {
+        float wPx = GlassProfile.IOS27_EDGE_DP * dp;
+        edgePaint.setStrokeWidth(wPx * 2f);
+        edgePaint.setColor(Color.BLACK);
+        edgePaint.setAlpha(Math.round(255 * Math.min(1f, intro) * lerp(GlassProfile.IOS27_EDGE_ALPHA_DARK,
+                GlassProfile.IOS27_EDGE_ALPHA_LIGHT, light)));
+        canvas.save();
+        canvas.clipOutPath(path);
+        canvas.drawPath(path, edgePaint);
+        canvas.restore();
     }
 
     private void ensureFluid() {
@@ -1065,7 +1157,8 @@ final class IslandView extends View {
 
     /** iOS 27 Regular glass shadow just below the island (outside it). */
     private void drawShadow(Canvas canvas) {
-        float strength = intro;
+        // iOS 27 glass casts a deeper shadow as it grows (Apple: "thicker when larger").
+        float strength = ios27Look ? intro * lerp(0.6f, 1.15f, Math.max(0f, Math.min(1f, progress))) : intro;
         if (strength <= 0.01f || shadowK <= 0f) return;
         shadowPaint.setAlpha(Math.round(255 * Math.min(1f, GlassProfile.shadowAlpha(light) * strength * shadowK)));
         canvas.save();
