@@ -49,10 +49,10 @@ final class GlassPage implements SettingsNav.Page {
                 + "Android blur only blurs it, without bending, and needs no Shizuku. Off: the island's own body.");
         LinearLayout k = ui.section(col, "Glass");
         kind = ui.segmented(Prefs.GLASS_KIND,
-                new String[]{Prefs.GLASS_STRANDS, Prefs.GLASS_3D, Prefs.GLASS_CLEARPDF, Prefs.GLASS_IOS27},
-                new String[]{"Strands", "3D glass", "ClearPDF", "iOS 27"}, Prefs.glassKind(a));
+                new String[]{Prefs.GLASS_STRANDS, Prefs.GLASS_3D, Prefs.GLASS_CLEARPDF, Prefs.GLASS_IOS27, Prefs.GLASS_TAB},
+                new String[]{"Strands", "3D glass", "ClearPDF", "iOS 27", "Tab glass"}, Prefs.glassKind(a));
         k.addView(kind.view());
-        ui.footnote(col, "ClearPDF Glass is the glass of ClearPDF's buttons: a clear lens with a rainbow edge and a bright rim. iOS 27 copies Apple's Liquid Glass: a ball lens with a darkened edge and bright highlights. 3D glass and iOS 27 switch back to the Strands lens on their own if your phone can't keep up.");
+        ui.footnote(col, "ClearPDF Glass is the glass of ClearPDF's buttons: a clear lens with a rainbow edge and a bright rim. iOS 27 copies Apple's Liquid Glass: a ball lens with a darkened edge and bright highlights. Tab glass is the blob that slides along ClearPDF's tab bar while you hold it, with the same lens, inner shadow and light under it. 3D glass, iOS 27 and Tab glass switch back to the Strands lens on their own if your phone can't keep up.");
         LinearLayout g = ui.section(col, null);
         // One row slot, so the hairline above it stays whichever of the two sliders shows.
         LinearLayout clearRow = new LinearLayout(a);
@@ -262,6 +262,12 @@ final class GlassPage implements SettingsNav.Page {
             ui.add(s, ui.switchRow("Depth effect", Prefs.CPDF_DEPTH, true));
             ui.add(s, ui.sliderRow("Highlight width", Prefs.CPDF_WIDTH, 50, 400, 100, v -> v + " %", a::previewQuietly));
             ui.footnote(typeOptions, "Lens height is how wide the bent band at the edge is. Depth effect pushes the edge out in 3D. Highlight width goes from a hairline to a broad shine.");
+        } else if (Prefs.GLASS_TAB.equals(kind)) {
+            LinearLayout s = ui.section(typeOptions, "Tab glass");
+            ui.add(s, ui.sliderRow("Lens strength", Prefs.TAB_LENS, 0, 200, 100, v -> v == 0 ? "Flat" : v + " %", a::previewQuietly));
+            ui.add(s, ui.sliderRow("Inner shadow", Prefs.TAB_SHADOW, 0, 200, 100, v -> v == 0 ? "Off" : v + " %", a::previewQuietly));
+            ui.add(s, ui.sliderRow("Glow under", Prefs.TAB_GLOW, 0, 200, 100, v -> v == 0 ? "Off" : v + " %", a::previewQuietly));
+            ui.footnote(typeOptions, "Lens strength is how much the pressed blob bends the wallpaper. Inner shadow darkens the inside of its top edge. Glow under is the soft light around the island.");
         }
     }
 

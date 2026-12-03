@@ -96,6 +96,8 @@ final class GlassTabBar extends FrameLayout implements Ui.Choice {
     private final Path barPath = new Path();
     private final Lift lift = new Lift(this);
     private final int slop;
+    private final float basePx;
+    private float fitWidth = -1f;
 
     // DampedDragAnimation: value (in choices), press, scale and velocity springs.
     private final Spring value = new Spring();
@@ -147,7 +149,8 @@ final class GlassTabBar extends FrameLayout implements Ui.Choice {
         lp.setMargins(Math.round(SIDE * dp), Math.round(ROOM * dp), Math.round(SIDE * dp), Math.round(ROOM * dp));
         addView(seg, lp);
 
-        label.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, c.getResources().getDisplayMetrics()));
+        basePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, c.getResources().getDisplayMetrics());
+        label.setTextSize(basePx);
         label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         label.setTextAlign(Paint.Align.CENTER);
         bar.setColor(BAR);
@@ -467,9 +470,21 @@ final class GlassTabBar extends FrameLayout implements Ui.Choice {
         canvas.drawRoundRect(rect, rad, rad, highlightPaint);
     }
 
+    /** The labels at 14 sp, or smaller (down to 11 sp) so the longest fits its cell; recomputed only when the cell width changes. */
+    private void fitLabels(float tw) {
+        if (tw == fitWidth) return;
+        fitWidth = tw;
+        label.setTextSize(basePx);
+        float widest = 1f;
+        for (String n : names) widest = Math.max(widest, label.measureText(n));
+        float avail = tw - 12 * dp;
+        if (widest > avail * 0.96f) label.setTextSize(Math.max(basePx * 11f / 14f, basePx * avail * 0.96f / widest));
+    }
+
     /** The choices' labels, each centred in its cell and swollen by {@code scale}. */
     private void drawCells(Canvas canvas, int color, float lean, float scale) {
         float tw = tabWidth(), cy = (barTop() + barBottom()) / 2f;
+        fitLabels(tw);
         label.setColor(color);
         float baseline = -(label.ascent() + label.descent()) / 2f;
         for (int i = 0; i < names.length; i++) {

@@ -153,6 +153,14 @@ final class IslandView extends View {
     /** Finger position in this view's pixels, mapped through the jelly at draw time. */
     private final float[] touchPt = new float[2];
     private boolean ios27ForcedFrost;
+    /** Tab glass (ClearPDF's pressed tab-bar blob, drawTab): its options, and its shaders compiled on first use. */
+    private boolean tabGlass;
+    private float tabLens = 1f, tabShadow = 1f, tabGlow = 1f, tabBodyA = ClearPdfGlass.tabBodyAlpha(0f);
+    private RuntimeShader tabFinish;
+    private android.graphics.RadialGradient tabGlowShader;
+    private final Paint tabFinishPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tabGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix tabGlowMatrix = new Matrix();
     private final float[] tmpPt = new float[2];
     private long touchReleasedMs = -1;
     private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -228,7 +236,7 @@ final class IslandView extends View {
     private final Choreographer.FrameCallback budgetTick = new Choreographer.FrameCallback() {
         @Override public void doFrame(long nanos) {
             budgetPosted = false;
-            if (!(glass3d || ios27) || budget.tripped() || !isAttachedToWindow()) return;
+            if (!(glass3d || ios27 || tabGlass) || budget.tripped() || !isAttachedToWindow()) return;
             if (budget.frame(nanos)) {
                 Log.w(TAG, "Glass is over the frame budget; using the Strands lens until the bubble closes");
                 invalidate();
@@ -314,6 +322,16 @@ final class IslandView extends View {
         clearPdf = Prefs.glassClearPdf(c);
         ios27 = Prefs.glassIos27(c);
         ios27Tinted = Prefs.pct(c, Prefs.IOS27_TINTED, GlassPresets.IOS27_TINTED_DEFAULT);
+        tabGlass = Prefs.glassTab(c);
+        tabBodyA = ClearPdfGlass.tabBodyAlpha(Prefs.tint(c));
+        // Per-type options apply to their own type only.
+        tabLens = tabGlass ? Prefs.pct(c, Prefs.TAB_LENS, 100) : 1f;
+        tabShadow = tabGlass ? Prefs.pct(c, Prefs.TAB_SHADOW, 100) : 1f;
+        float glowUnder = tabGlass ? Prefs.pct(c, Prefs.TAB_GLOW, 100) : 1f;
+        if (glowUnder != tabGlow) {
+            tabGlow = glowUnder;
+            if (tabFinish != null) buildTabGlow();
+        }
         ios27ForcedFrost = Prefs.highContrastText(c);
         cpBody = ClearPdfGlass.bodyAlpha(Prefs.tint(c));
         bounce = Prefs.bounce(c);
@@ -836,11 +854,12 @@ final class IslandView extends View {
         float n = orb ? 2f : 2f + 0.4f * Math.max(0f, Math.min(1f, progress));
         boolean use3d = glass3d && !budget.tripped();
         boolean useIos27 = ios27 && !budget.tripped();
+        boolean useTab = tabGlass && !budget.tripped();
         boolean previewBlur = blurOnly && live();
         boolean overBlur = previewBlur || (!live() && systemGlass());
         ios27Look = ios27 && (useIos27 || overBlur);
         path.rewind();
-        if (orb || use3d || clearPdf || useIos27 || overBlur) {
+        if (orb || use3d || clearPdf || useIos27 || useTab || overBlur) {
             // FluidLensShader's, ClearPDF's and iOS 27's SDFs are capsules (a circle for the orb), so clip, shadow and bloom match them;
             // so is Android's blur region.
             path.addRoundRect(left, top, left + w, top + h, h / 2f, h / 2f, Path.Direction.CW);
@@ -849,16 +868,20 @@ final class IslandView extends View {
         }
 
         if (use3d) ensureFluid();
-        runBudget(use3d || useIos27);
+        runBudget(use3d || useIos27 || useTab);
 
+        if (tabGlass) drawTabGlow(canvas, left, top, w, h);
         drawShadow(canvas);
         if (overBlur) {
             // No backdrop to bend: Android blurs what is behind, the glass's tint, light and rim go on top.
             if (previewBlur) drawBlurredBackdrop(canvas);
             else drawSystemBlur(canvas, left, top, w, h);
-            drawClearPdf(canvas, left, top, w, h, true);
+            if (tabGlass) drawTab(canvas, left, top, w, h, true);
+            else drawClearPdf(canvas, left, top, w, h, true);
         } else if (useIos27) {
             drawIos27(canvas, left, top, w, h);
+        } else if (useTab) {
+            drawTab(canvas, left, top, w, h, false);
         } else if (clearPdf) {
             drawClearPdf(canvas, left, top, w, h, false);
         } else if (live()) {
@@ -1175,15 +1198,119 @@ final class IslandView extends View {
         canvas.drawPath(path, cpLightPaint);
 
         float k = h / (ClearPdfGlass.BUTTON_HEIGHT_DP * dp);
+        drawRimHighlight(canvas, left, top, w, h, Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * k * cpdfWidth));
+    }
+
+    /** Kyant's 45° specular hairline (white or Rim colour, Rim slider, turned by the tilt light) round the island. */
+    private void drawRimHighlight(Canvas canvas, float left, float top, float w, float h, float widthPx) {
         cpHighlight.setFloatUniform("uSize", w, h);
         cpHighlight.setFloatUniform("uAngle", (float) Math.toRadians(ClearPdfGlass.HIGHLIGHT_ANGLE_DEG) - lightRot);
-        cpHighlight.setFloatUniform("uWidth", Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * k * cpdfWidth));
+        cpHighlight.setFloatUniform("uWidth", widthPx);
         cpHighlight.setFloatUniform("uColor", rimColor[3] > 0f ? rimColor[0] : 1f,
                 rimColor[3] > 0f ? rimColor[1] : 1f, rimColor[3] > 0f ? rimColor[2] : 1f);
         cpHighlight.setFloatUniform("uAlpha", Math.min(1f, ClearPdfGlass.HIGHLIGHT_ALPHA * rim * (1f + 0.6f * stretch)));
         cpHighlightMatrix.setTranslate(left, top);
         cpHighlight.setLocalMatrix(cpHighlightMatrix);
         canvas.drawPath(path, cpHighlightPaint);
+    }
+
+    private void ensureTab() {
+        ensureClearPdf();
+        if (tabFinish != null) return;
+        tabFinish = new RuntimeShader(ClearPdfGlass.TAB_FINISH);
+        tabFinishPaint.setShader(tabFinish);
+        buildTabGlow();
+    }
+
+    /** The light under the blob as a unit-radius gradient (white, {@code TAB_GLOW_ALPHA} x Glow under at the centre), scaled by a matrix. */
+    private void buildTabGlow() {
+        int a = Math.round(255 * Math.min(1f, ClearPdfGlass.TAB_GLOW_ALPHA * tabGlow));
+        tabGlowShader = new android.graphics.RadialGradient(0f, 0f, 1f,
+                new int[]{Color.argb(a, 255, 255, 255), Color.argb(a, 255, 255, 255), 0x00FFFFFF},
+                new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP);
+        tabGlowPaint.setShader(tabGlowShader);
+    }
+
+    /**
+     * Tab glass: the island as the pressed blob of ClearPDF's sliding tab bar (GlassTabBar). The same lens
+     * (refraction height 10/56 and amount 14/56 of the blob's short side, no depth effect, colour split)
+     * over the wallpaper, the pill-grey surface tinted by Glass tint / Tint colour, the strands light, the
+     * 4 % glint, the inner shadow (blurred 8/56 of the short side, shifted down by as much) and the 45°
+     * highlight; the light under the blob is drawn around the island in {@link #drawTabGlow}. Squashing
+     * along the motion is the island's jelly (uJelly bends the lens with it).
+     */
+    private void drawTab(Canvas canvas, float left, float top, float w, float h, boolean overBlur) {
+        ensureTab();
+        boolean live = live() && !overBlur;
+        if (live) {
+            recordBackdrop();
+            cpLens.setFloatUniform("uSize", w, h);
+            cpLens.setFloatUniform("uOffset", backdropRect.left - left, backdropRect.top - top);
+            cpLens.setFloatUniform("uRefractionHeight", Math.min(h / 2f, h * ClearPdfGlass.TAB_LENS_HEIGHT * edge));
+            cpLens.setFloatUniform("uRefractionAmount",
+                    h * ClearPdfGlass.TAB_LENS_AMOUNT * Math.min(1.8f, refraction * (1f + 0.5f * stretch)) * tabLens);
+            cpLens.setFloatUniform("uDepthEffect", 0f);
+            cpLens.setFloatUniform("uChromatic", dispersion * (1f + 1.5f * stretch));
+            if (jellyOn) cpLens.setFloatUniform("uJelly", jellyA, jellyB, jellyTx, jellyTy);
+            else cpLens.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
+            RenderEffect lensEffect = RenderEffect.createRuntimeShaderEffect(cpLens, "content");
+            float blur = GlassProfile.blurDp(frost) * dp;
+            glassNode.setRenderEffect(blur > 0.01f
+                    ? RenderEffect.createChainEffect(lensEffect, frostBlur.get(blur)) : lensEffect);
+            canvas.save();
+            canvas.clipPath(path);
+            if (jellyOn) canvas.concat(jellyInverse);
+            canvas.drawRenderNode(glassNode);
+            canvas.restore();
+        }
+        // The pill surface (GlassTabBar's hidden copy: grey, tinted toward the tint colour) fills the inside
+        // and leaves the lens band at the rim clear, as the blob does; with the 4 % glint (white) and the
+        // inner shadow (black 15 %). Without a backdrop the body is solid.
+        tabBodyColor(bodyRgbF);
+        float shadowR = Math.max(0.5f, h * ClearPdfGlass.TAB_SHADOW_SIZE * (0.6f + 0.4f * tabShadow));
+        tabFinish.setFloatUniform("uSize", w, h);
+        tabFinish.setFloatUniform("uBody", bodyRgbF[0], bodyRgbF[1], bodyRgbF[2]);
+        tabFinish.setFloatUniform("uBodyAlpha", live || overBlur ? tabBodyA : 1f);
+        tabFinish.setFloatUniform("uBand", h * ClearPdfGlass.TAB_LENS_HEIGHT * ClearPdfGlass.TAB_BAND);
+        tabFinish.setFloatUniform("uRimClear", live || overBlur ? ClearPdfGlass.TAB_RIM_CLEAR : 0f);
+        tabFinish.setFloatUniform("uShadowR", shadowR);
+        tabFinish.setFloatUniform("uShadowOff", shadowR);
+        tabFinish.setFloatUniform("uShadowAlpha", Math.min(1f, ClearPdfGlass.TAB_SHADOW_ALPHA * tabShadow));
+        tabFinish.setFloatUniform("uGlint", ClearPdfGlass.TAB_GLINT);
+        cpHighlightMatrix.setTranslate(left, top);
+        tabFinish.setLocalMatrix(cpHighlightMatrix);
+        canvas.drawPath(path, tabFinishPaint);
+
+        configure(lightOnly, -left, -top, w, h, false);
+        configureLens(lightOnly, 2f, true);
+        canvas.drawPath(path, cpLightPaint);
+
+        drawRimHighlight(canvas, left, top, w, h, Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * h / (ClearPdfGlass.TAB_BLOB_DP * dp)));
+    }
+
+    /** The soft light under the blob (white 15 %, radius 1.5 x the island's height), around the island. */
+    private void drawTabGlow(Canvas canvas, float left, float top, float w, float h) {
+        if (tabGlow <= 0.001f) return;
+        ensureTab();
+        float radius = ClearPdfGlass.TAB_GLOW_RADIUS * h;
+        tabGlowMatrix.setScale(radius, radius);
+        tabGlowMatrix.postTranslate(left + w / 2f, top + h / 2f);
+        tabGlowShader.setLocalMatrix(tabGlowMatrix);
+        tabGlowPaint.setAlpha(Math.round(255 * Math.min(1f, intro)));
+        canvas.save();
+        canvas.clipOutPath(path);
+        canvas.drawCircle(left + w / 2f, top + h / 2f, radius, tabGlowPaint);
+        canvas.restore();
+    }
+
+    /** The pill's grey (0x404044), or a light grey on the light orb, tinted toward the tint colour like bodyColor. */
+    private void tabBodyColor(float[] out) {
+        float a = tintColor[3] * tintK;
+        for (int i = 0; i < 3; i++) {
+            float base = lerp(ClearPdfGlass.TAB_PILL[i], ClearPdfGlass.TAB_PILL_LIGHT, light);
+            float target = lerp(tintColor[i] * 0.45f, lerp(1f, tintColor[i], 0.6f), light);
+            out[i] = lerp(base, target, a);
+        }
     }
 
     /** iOS 27 Regular glass shadow just below the island (outside it). */

@@ -19,7 +19,7 @@ final class GlassPresets {
     private GlassPresets() {}
 
     /**
-     * The 22 values a preset sets: the shared glass sliders and colours, then every per-type option
+     * The 25 values a preset sets: the shared glass sliders and colours, then every per-type option
      * and iOS 27's Clear <-> Tinted. Never the glass mode or type, React to stretch, the controls
      * section or the tilt light.
      */
@@ -30,12 +30,13 @@ final class GlassPresets {
             Prefs.STRANDS_CURVE, Prefs.STRANDS_FILL, Prefs.STRANDS_HAZE,
             Prefs.G3D_IOR, Prefs.G3D_THICK, Prefs.G3D_REFLECTION,
             Prefs.CPDF_HEIGHT, Prefs.CPDF_DEPTH, Prefs.CPDF_WIDTH, Prefs.IOS27_TINTED,
+            Prefs.TAB_LENS, Prefs.TAB_SHADOW, Prefs.TAB_GLOW,
     };
     /** iOS 27's Clear <-> Tinted at its default. */
     static final int IOS27_TINTED_DEFAULT = 15;
     /** Their defaults: the look before presets existed (= the Default preset). */
     static final int[] DEFAULTS = {0, 0, 100, 100, 100, 100, 0, 100, 100, 100, 0, 0,
-            50, 100, 100, 100, 100, 100, 100, 1, 100, IOS27_TINTED_DEFAULT};
+            50, 100, 100, 100, 100, 100, 100, 1, 100, IOS27_TINTED_DEFAULT, 100, 100, 100};
 
     /** Keys stored as booleans in the settings (a preset holds them as 1 / 0); every other key is an int. */
     static boolean isBoolean(String key) { return Prefs.CPDF_DEPTH.equals(key); }
@@ -61,26 +62,27 @@ final class GlassPresets {
      * Built-in looks, tuned on the phone on the Strands type (the default) and checked on the others.
      * Order: KEYS. Frost, tint, refraction, colour split, rim, vibrancy, brightness, edge depth, shadow,
      * bounce, tint colour, rim colour | Strands: curve, light inside, haze | 3D: density, thickness,
-     * reflection | ClearPDF: lens height, depth effect, highlight width | iOS 27: Clear-Tinted.
+     * reflection | ClearPDF: lens height, depth effect, highlight width | iOS 27: Clear-Tinted |
+     * Tab glass: lens strength, inner shadow, glow under.
      */
     static final List<Preset> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
             new Preset("Default", true, DEFAULTS.clone()),
             // Clean and bright: a crisp rim, slightly vivid, little frost.
             new Preset("Apple", true, new int[]{15, 10, 105, 60, 140, 140, 5, 105, 80, 100, 0, 0,
-                    50, 100, 100, 110, 100, 120, 100, 1, 100, 15}),
+                    50, 100, 100, 110, 100, 120, 100, 1, 100, 15, 100, 100, 110}),
             // Crisp clear glass: the text behind stays readable (a gentle lens that never folds at the rim),
             // a thin bright edge.
             new Preset("Clear", true, new int[]{0, 0, 35, 40, 130, 110, 0, 100, 50, 80, 0, 0,
-                    15, 70, 40, 100, 30, 130, 80, 1, 60, 0}),
+                    15, 70, 40, 100, 30, 130, 80, 1, 60, 0, 70, 60, 80}),
             // Soft milky blur of the wallpaper with a light cool cast and hazy edges.
             new Preset("Frosted", true, new int[]{100, 30, 60, 30, 80, 115, 15, 90, 100, 70, 0xFFE6EAF2, 0,
-                    35, 70, 200, 100, 130, 60, 120, 1, 150, 55}),
+                    35, 70, 200, 100, 130, 60, 120, 1, 150, 55, 80, 70, 130}),
             // Smoky dark glass; the strands stay bright inside it.
             new Preset("Dark", true, new int[]{40, 10, 90, 40, 70, 70, -25, 100, 150, 60, 0, 0,
-                    50, 130, 60, 110, 120, 70, 100, 1, 80, 80}),
+                    50, 130, 60, 110, 120, 70, 100, 1, 80, 80, 90, 130, 60}),
             // Saturated and bright, with a clean colour split on the rim.
             new Preset("Vivid", true, new int[]{10, 10, 110, 150, 150, 190, 5, 105, 100, 140, 0, 0,
-                    50, 140, 100, 120, 100, 170, 130, 1, 160, 8})));
+                    50, 140, 100, 120, 100, 170, 130, 1, 160, 8, 130, 100, 160})));
 
     /** The first preset (built-ins first, then saved) whose values equal {@code current}; null = Custom. */
     static Preset match(int[] current, List<Preset> saved) {

@@ -41,6 +41,33 @@ final class ClearPdfGlass {
     static final float TINT_BODY_MIN = 0.3f;
     static final float TINT_BODY_MAX = 0.85f;
 
+    // Tab glass: the pressed blob of ClearPDF's sliding tab bar (GlassTabBar), measured on its 56 dp blob.
+    /** The blob's height at full press (inner height 40 dp x 78/56). */
+    static final float TAB_BLOB_DP = 56f;
+    /** Lens at full press: refraction height 10 dp and amount 14 dp, as fractions of the blob's short side. */
+    static final float TAB_LENS_HEIGHT = 10f / TAB_BLOB_DP;
+    static final float TAB_LENS_AMOUNT = 14f / TAB_BLOB_DP;
+    /** InnerShadow: radius and offset 8 dp, black 15 %; the lens's own glint, white 4 %. */
+    static final float TAB_SHADOW_SIZE = 8f / TAB_BLOB_DP;
+    static final float TAB_SHADOW_ALPHA = 0.15f;
+    static final float TAB_GLINT = 0.04f;
+    /** The light under the blob: white 15 % (0x26), radius 1.5 x the height. */
+    static final float TAB_GLOW_ALPHA = 0.15f;
+    static final float TAB_GLOW_RADIUS = 1.5f;
+    /** The pill surface (0xFF404044) and its light-mode counterpart. */
+    static final float[] TAB_PILL = {0x40 / 255f, 0x40 / 255f, 0x44 / 255f};
+    static final float TAB_PILL_LIGHT = 0.93f;
+    /** The pill surface's opacity over the wallpaper at Glass tint 0 and at the slider's maximum. */
+    static final float TAB_BODY_MIN = 0.86f;
+    static final float TAB_BODY_MAX = 0.98f;
+    /** The lens band at the rim stays clear: the body fades in over this many lens heights, down to this share of clear. */
+    static final float TAB_BAND = 1.3f;
+    static final float TAB_RIM_CLEAR = 0.85f;
+
+    static float tabBodyAlpha(float tint) {
+        return TAB_BODY_MIN + (TAB_BODY_MAX - TAB_BODY_MIN) * clamp01(tint / GlassProfile.TINT_MAX);
+    }
+
     /** Lens values for a bubble {@code h} px tall, from the button's dp values. */
     static float refractionHeight(float h) { return h * REFRACTION_HEIGHT_DP / BUTTON_HEIGHT_DP; }
 
@@ -154,5 +181,37 @@ final class ClearPdfGlass {
             "    float d = dot(grad, float2(cos(uAngle), sin(uAngle)));",
             "    float a = ring * abs(d) * uAlpha;",
             "    return half4(half3(uColor * a), a);",
+            "}");
+
+    /**
+     * The blob's surface and finish as one premultiplied layer: the pill body (uBody at uBodyAlpha, fading
+     * out over uBand px toward the rim by uRimClear, so the lens band stays clear), the inner shadow (black:
+     * the outline blurred by uShadowR and shifted down by uShadowOff, painted inside) and the white glint.
+     * Coordinates are island-local.
+     */
+    static final String TAB_FINISH = String.join("\n",
+            "uniform float2 uSize;",
+            "uniform float3 uBody;",
+            "uniform float uBodyAlpha;",
+            "uniform float uBand;",
+            "uniform float uRimClear;",
+            "uniform float uShadowR;",
+            "uniform float uShadowOff;",
+            "uniform float uShadowAlpha;",
+            "uniform float uGlint;",
+            SDF,
+            "half4 main(float2 coord) {",
+            "    float2 halfSize = uSize * 0.5;",
+            "    float2 p = coord - halfSize;",
+            "    float radius = min(halfSize.x, halfSize.y);",
+            "    float depth = -sdRoundedRect(p, halfSize, radius);",
+            "    float ba = uBodyAlpha * mix(1.0, smoothstep(0.0, max(uBand, 1.0), depth), uRimClear);",
+            "    float sd = sdRoundedRect(p - float2(0.0, uShadowOff), halfSize, radius);",
+            "    float s = uShadowAlpha * smoothstep(-uShadowR, uShadowR, sd);",
+            "    float3 c = uBody * ba * (1.0 - s);",
+            "    float a = ba + s * (1.0 - ba);",
+            "    c = c * (1.0 - uGlint) + uGlint;",
+            "    a = a + uGlint * (1.0 - a);",
+            "    return half4(half3(c), a);",
             "}");
 }

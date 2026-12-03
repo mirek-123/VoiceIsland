@@ -73,6 +73,8 @@ final class Prefs {
     static final String GLASS_CLEARPDF = "clearpdf";
     /** iOS 27 Liquid Glass (a ball lens with a darkened edge and two-sided speculars). */
     static final String GLASS_IOS27 = "ios27";
+    /** ClearPDF's sliding menu-bar glass: the pressed tab-bar blob (GlassTabBar), drawn as the island. */
+    static final String GLASS_TAB = "tab";
     /** iOS 27 glass: 0 Clear .. 100 Tinted. */
     static final String IOS27_TINTED = "ios27_tinted";
     /** Island glass colours, ARGB; 0 = Auto (today's colours). */
@@ -92,6 +94,10 @@ final class Prefs {
     static final String CPDF_HEIGHT = "cpdf_height";
     static final String CPDF_DEPTH = "cpdf_depth";
     static final String CPDF_WIDTH = "cpdf_width";
+    /** Tab glass options (percent, 100 = today). */
+    static final String TAB_LENS = "tab_lens";
+    static final String TAB_SHADOW = "tab_shadow";
+    static final String TAB_GLOW = "tab_glow";
     /** The user's saved glass presets, JSON (see GlassPresets). Kept by Reset to defaults. */
     static final String GLASS_PRESETS_USER = "glass_presets_user";
     /** Bounce / jiggle strength for every glass style, 0..200 % (100 = the original feel). */
@@ -216,6 +222,8 @@ final class Prefs {
     static boolean glassClearPdf(Context c) { return GLASS_CLEARPDF.equals(glassKind(c)); }
 
     static boolean glassIos27(Context c) { return GLASS_IOS27.equals(glassKind(c)); }
+
+    static boolean glassTab(Context c) { return GLASS_TAB.equals(glassKind(c)); }
 
     /** Off under Reduce Motion: the light stays put. */
     static boolean tiltLight(Context c) { return get(c).getBoolean(GLASS_TILT_LIGHT, false) && !reduceMotion(c); }
