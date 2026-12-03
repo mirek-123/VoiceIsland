@@ -7,85 +7,209 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 
 /**
- * The picture on a preset card: the preview wallpaper with a small glass pill drawn in that
- * preset's frost, tint, colours, vibrancy, brightness, rim and shadow. A still approximation of the
- * island (the real shaders need the live view); drawn once per page open or preset change.
+ * The picture on a preset card: a small copy of the preview island in that look. The wallpaper is
+ * cropped around where the island sits, and the open bubble (the real squircle or orb, at its real
+ * proportions) is drawn over it with the preset's frost, tint (the same tint model as the shaders),
+ * vibrancy and brightness, the Siri colours as a glow strip across the middle, a two-sided specular
+ * rim in the rim colour, the colour split of the dispersion and the soft shadow. A still
+ * approximation (the real shaders need the live view); drawn once per page open or preset change.
  */
 final class PresetArt {
     private PresetArt() {}
 
-    static Bitmap render(Context c, Bitmap wallpaper, int[] v, int w, int h) {
+    /** Open bubble height as a fraction of the card picture's height. */
+    private static final float BUBBLE_HEIGHT = 0.74f;
+    /** Where the preview island sits on the preview wallpaper, as fractions of its width (see IslandLayout). */
+    private static final float ISLAND_W = 0.44f, ORB_W = 0.31f, ISLAND_TOP = 0.01f, ORB_TOP = 0.04f;
+
+    /** @param backdrop the text-free preview wallpaper (PreviewHeader.artWallpaper), or null for a flat dark card */
+    static Bitmap render(Context c, Bitmap backdrop, int[] v, int w, int h) {
         float dp = c.getResources().getDisplayMetrics().density;
+        boolean orb = Prefs.orb(c);
+        boolean light = !Prefs.night(c);
+        float aspect = IslandView.aspect(orb);
+
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(out);
-        Paint wp = new Paint(Paint.FILTER_BITMAP_FLAG);
-        Rect src = wallpaper != null ? centreCrop(wallpaper, w, h) : null;
-        if (wallpaper != null) cv.drawBitmap(wallpaper, src, new RectF(0, 0, w, h), wp);
+
+        float bh = h * BUBBLE_HEIGHT, bw = bh / aspect;
+        if (bw > w * 0.92f) { bw = w * 0.92f; bh = bw * aspect; }
+        RectF bub = new RectF((w - bw) / 2f, (h - bh) / 2f, (w + bw) / 2f, (h + bh) / 2f);
+        Path shape = new Path();
+        IslandView.squircle(shape, bub.left, bub.top, bw, bh, orb ? 2f : 2.4f);
+
+        Rect src = backdrop != null ? crop(backdrop, w, h, bw, orb, aspect) : null;
+        RectF all = new RectF(0, 0, w, h);
+        if (backdrop != null) cv.drawBitmap(backdrop, src, all, new Paint(Paint.FILTER_BITMAP_FLAG));
         else cv.drawColor(0xFF1C1C1E);
 
-        float pw = w * 0.72f, ph = h * 0.36f;
-        RectF pill = new RectF((w - pw) / 2f, (h - ph) / 2f, (w + pw) / 2f, (h + ph) / 2f);
-        float r = ph / 2f;
+        float frost = v[0] / 100f, tint = v[1] / 100f, vibrancy = v[5] / 100f, brightness = v[6] / 100f;
+        float rim = v[4] / 100f, split = v[3] / 100f, shadow = v[8] / 100f, fill = v[13] / 100f, haze = v[14] / 100f;
+        float[] t = Themes.strandsColors(Prefs.theme(c));
 
-        // Shadow (v[8] = Shadow %).
+        // Soft shadow under the bubble.
         Paint sh = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sh.setColor(Color.argb(Math.round(70 * v[8] / 100f), 0, 0, 0));
-        sh.setMaskFilter(new BlurMaskFilter(6 * dp, BlurMaskFilter.Blur.NORMAL));
-        cv.drawRoundRect(new RectF(pill.left, pill.top + 3 * dp, pill.right, pill.bottom + 3 * dp), r, r, sh);
+        sh.setColor(Color.argb(clamp255(115 * shadow), 0, 0, 0));
+        sh.setMaskFilter(new BlurMaskFilter(Math.max(1f, 5 * dp), BlurMaskFilter.Blur.NORMAL));
+        cv.save();
+        cv.translate(0, 3 * dp);
+        cv.drawPath(shape, sh);
+        cv.restore();
 
-        // Backdrop through the glass: blurred by frost (v[0]), vibrancy (v[5]) and brightness (v[6]).
-        if (wallpaper != null) {
-            int down = Math.max(1, Math.round(1 + v[0] / 100f * 10));
-            // Frost 0 draws the source directly; otherwise a down-scaled copy of the cropped area is the blur.
-            Bitmap small = down == 1 ? null : blurSource(wallpaper, src, Math.max(1, w / down), Math.max(1, h / down));
+        // The dark outline just outside the glass.
+        Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(2f * dp);
+        edge.setColor(Color.argb(light ? 90 : 76, 0, 0, 0));
+        cv.drawPath(shape, edge);
+
+        cv.save();
+        cv.clipPath(shape);
+
+        // The backdrop through the glass: blurred by frost, then vibrancy and brightness.
+        if (backdrop != null) {
+            int down = Math.max(1, Math.round(1 + frost * 14));
+            Bitmap small = down == 1 ? null : blurSource(backdrop, src, Math.max(1, w / down), Math.max(1, h / down));
             ColorMatrix m = new ColorMatrix();
-            m.setSaturation(v[5] / 100f);
-            float shift = 255f * 0.5f * v[6] / 100f;
+            m.setSaturation(vibrancy);
+            float shift = 255f * 0.5f * brightness;
             float[] a = m.getArray();
             a[4] += shift; a[9] += shift; a[14] += shift;
             Paint bp = new Paint(Paint.FILTER_BITMAP_FLAG);
             bp.setColorFilter(new ColorMatrixColorFilter(m));
-            cv.save();
-            android.graphics.Path clip = new android.graphics.Path();
-            clip.addRoundRect(pill, r, r, android.graphics.Path.Direction.CW);
-            cv.clipPath(clip);
-            if (small != null) cv.drawBitmap(small, null, new RectF(0, 0, w, h), bp);
-            else cv.drawBitmap(wallpaper, src, new RectF(0, 0, w, h), bp);
-            cv.restore();
+            // A hair of magnification, as the lens has.
+            cv.scale(1.05f, 1.05f, w / 2f, h / 2f);
+            if (small != null) cv.drawBitmap(small, null, all, bp);
+            else cv.drawBitmap(backdrop, src, all, bp);
+            cv.scale(1f / 1.05f, 1f / 1.05f, w / 2f, h / 2f);
             if (small != null) small.recycle();
         }
 
-        // Body: tint colour (v[10], 0 = the dark body) at the Glass tint strength (v[1]).
-        int body = v[10] != 0 ? v[10] : 0xFF0A0A0C;
-        float alpha = GlassProfile.bodyAlpha(v[1] / 100f);
+        // Body: the glass body (near-black, or white on the light orb) tinted by the tint colour,
+        // never replaced by it; the same blend as StrandsLight.orbShade.
+        boolean tinted = v[10] != 0;
+        float ta = tinted ? GlassProfile.tintK(tint) : 0f;
+        float[] tc = {Color.red(v[10]) / 255f, Color.green(v[10]) / 255f, Color.blue(v[10]) / 255f};
+        int[] rgb = new int[3];
+        for (int i = 0; i < 3; i++) {
+            float body = light ? lerp(0.93f, tc[i], ta * 0.6f) : lerp(0.04f, tc[i] * 0.45f, ta);
+            rgb[i] = Math.round(255 * body);
+        }
         Paint bodyP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bodyP.setColor(body);
-        bodyP.setAlpha(Math.round(255 * Math.min(1f, alpha)));
-        cv.drawRoundRect(pill, r, r, bodyP);
+        bodyP.setColor(Color.rgb(rgb[0], rgb[1], rgb[2]));
+        // The picture lets more of the wallpaper through than the live glass, so frost, vibrancy and brightness read.
+        float cover = (GlassProfile.bodyAlpha(tint) - GlassProfile.BODY_CLEAR) / (GlassProfile.BODY_MAX - GlassProfile.BODY_CLEAR);
+        bodyP.setAlpha(clamp255(255 * (0.4f + 0.55f * Math.max(0f, Math.min(1f, cover)))));
+        cv.drawPath(shape, bodyP);
 
-        // Rim: rim colour (v[11], 0 = white) at Rim strength (v[4]).
-        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(1.2f * dp);
-        rim.setColor(v[11] != 0 ? v[11] : Color.WHITE);
-        rim.setAlpha(Math.round(Math.min(255f, 150f * v[4] / 100f)));
-        cv.drawRoundRect(pill, r, r, rim);
+        // Camera patch at the top, as on the real island.
+        float cr = bh * (light ? 0.1f : 0.17f);
+        Paint cam = new Paint(Paint.ANTI_ALIAS_FLAG);
+        cam.setShader(new RadialGradient(bub.centerX(), bub.top + bh * 0.15f, cr,
+                new int[]{0xF0000000, 0xB0000000, 0x00000000}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        cam.setAlpha(light ? 190 : 255);
+        cv.drawCircle(bub.centerX(), bub.top + bh * 0.15f, cr, cam);
+
+        // The Siri strands as a glow strip across the middle: blue, cyan, white, orange from left to right.
+        float gy = bub.centerY() + bh * 0.12f;
+        float gx0 = bub.centerX() - bw * 0.40f, gx1 = bub.centerX() + bw * 0.40f;
+        int[] ribbon = {rgb(t, 5), rgb(t, 4), mixWhite(rgb(t, 3), 0.5f), rgb(t, 1), rgb(t, 0)};
+        float[] pos = {0f, 0.28f, 0.5f, 0.78f, 1f};
+        Paint strip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        strip.setShader(new LinearGradient(gx0, 0, gx1, 0, ribbon, pos, Shader.TileMode.CLAMP));
+        float g = Math.min(2f, fill);
+        strip.setAlpha(clamp255(150 * g));
+        strip.setMaskFilter(new BlurMaskFilter(Math.max(1f, 4 * dp), BlurMaskFilter.Blur.NORMAL));
+        cv.drawOval(new RectF(gx0, gy - bh * 0.09f, gx1, gy + bh * 0.09f), strip);
+        strip.setAlpha(clamp255(255 * Math.min(1f, g)));
+        strip.setMaskFilter(new BlurMaskFilter(Math.max(1f, 1.2f * dp), BlurMaskFilter.Blur.NORMAL));
+        cv.drawOval(new RectF(gx0 + bw * 0.1f, gy - bh * 0.035f, gx1 - bw * 0.1f, gy + bh * 0.035f), strip);
+        Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);
+        core.setColor(Color.WHITE);
+        core.setAlpha(clamp255(230 * Math.min(1f, g)));
+        core.setMaskFilter(new BlurMaskFilter(Math.max(1f, 1.5f * dp), BlurMaskFilter.Blur.NORMAL));
+        cv.drawOval(new RectF(bub.centerX() - bw * 0.22f, gy - bh * 0.016f, bub.centerX() + bw * 0.22f, gy + bh * 0.016f), core);
+
+        // Haze: milky light along the rim, stronger with the Haze setting.
+        Paint hz = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hz.setStyle(Paint.Style.STROKE);
+        hz.setStrokeWidth(5 * dp);
+        hz.setColor(Color.argb(clamp255(40 * haze * Math.max(rim, 0.3f)), 255, 255, 255));
+        hz.setMaskFilter(new BlurMaskFilter(Math.max(1f, 4 * dp), BlurMaskFilter.Blur.NORMAL));
+        cv.drawPath(shape, hz);
+
+        // Colour split: a cyan and a magenta fringe, offset against each other, growing with the dispersion.
+        float fringe = Math.max(0f, Math.min(0.8f, split * 0.35f));
+        if (fringe > 0.02f) {
+            Paint fr = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fr.setStyle(Paint.Style.STROKE);
+            fr.setStrokeWidth(1.3f * dp);
+            float off = 0.8f * dp * Math.min(2f, split);
+            fr.setColor(Color.argb(clamp255(255 * fringe), 70, 220, 255));
+            cv.save();
+            cv.translate(off, off);
+            cv.drawPath(shape, fr);
+            cv.restore();
+            fr.setColor(Color.argb(clamp255(255 * fringe), 255, 90, 220));
+            cv.save();
+            cv.translate(-off, -off);
+            cv.drawPath(shape, fr);
+            cv.restore();
+        }
+        cv.restore();
+
+        // Two-sided specular hairline: bright at the key light (top left), weaker opposite.
+        int rimRgb = v[11] != 0 ? v[11] & 0xFFFFFF : 0xFFFFFF;
+        int hi = clamp255(255 * Math.min(1f, 0.95f * rim));
+        Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sp.setStyle(Paint.Style.STROKE);
+        sp.setStrokeWidth(1.2f * dp);
+        sp.setShader(new LinearGradient(bub.left, bub.top, bub.right, bub.bottom,
+                new int[]{hi << 24 | rimRgb, (hi / 8) << 24 | rimRgb, (hi / 3) << 24 | rimRgb},
+                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        Path inner = new Path();
+        IslandView.squircle(inner, bub.left + 0.6f * dp, bub.top + 0.6f * dp, bw - 1.2f * dp, bh - 1.2f * dp, orb ? 2f : 2.4f);
+        cv.drawPath(inner, sp);
         return out;
     }
 
-    /** The largest centred rectangle of the wallpaper with the aspect ratio of w x h. */
-    private static Rect centreCrop(Bitmap b, int w, int h) {
-        int bw = b.getWidth(), bh = b.getHeight();
-        int cw = bw, ch = bh;
-        if ((long) bw * h > (long) bh * w) cw = Math.max(1, Math.round(bh * (float) w / h));
-        else ch = Math.max(1, Math.round(bw * (float) h / w));
-        int l = (bw - cw) / 2, t = (bh - ch) / 2;
-        return new Rect(l, t, l + cw, t + ch);
+    private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+
+    private static int clamp255(float x) { return Math.max(0, Math.min(255, Math.round(x))); }
+
+    /** Colour role {@code i} of Themes.strandsColors as opaque ARGB. */
+    private static int rgb(float[] t, int i) {
+        return Color.rgb(clamp255(255 * t[i * 3]), clamp255(255 * t[i * 3 + 1]), clamp255(255 * t[i * 3 + 2]));
+    }
+
+    private static int mixWhite(int c, float k) {
+        return Color.rgb(Math.round(lerp(Color.red(c), 255, k)), Math.round(lerp(Color.green(c), 255, k)),
+                Math.round(lerp(Color.blue(c), 255, k)));
+    }
+
+    /**
+     * The part of the wallpaper around where the island sits, at the scale the bubble has on the
+     * card (the island is ISLAND_W of the wallpaper's width and the bubble bw of the card's).
+     */
+    private static Rect crop(Bitmap b, int w, int h, float bw, boolean orb, float aspect) {
+        int bmW = b.getWidth(), bmH = b.getHeight();
+        float islandW = (orb ? ORB_W : ISLAND_W) * bmW;
+        float cw = islandW * w / bw, ch = cw * h / w;
+        if (ch > bmH) { ch = bmH; cw = ch * w / h; }
+        if (cw > bmW) { cw = bmW; ch = cw * h / w; }
+        float centreY = (orb ? ORB_TOP : ISLAND_TOP) * bmW + islandW * aspect / 2f;
+        int l = Math.round((bmW - cw) / 2f);
+        int t = Math.round(Math.max(0f, Math.min(bmH - ch, centreY - ch / 2f)));
+        return new Rect(l, t, l + Math.max(1, Math.round(cw)), t + Math.max(1, Math.round(ch)));
     }
 
     /** The cropped area scaled to w x h; always a new bitmap (never the wallpaper itself), so it can be recycled. */

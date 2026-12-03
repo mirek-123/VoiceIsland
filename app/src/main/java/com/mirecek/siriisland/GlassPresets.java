@@ -41,8 +41,6 @@ final class GlassPresets {
     static boolean isBoolean(String key) { return Prefs.CPDF_DEPTH.equals(key); }
 
     static final int MAX_NAME = 24;
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final int BLACK = 0xFF000000;
 
     static final class Preset {
         final String name;
@@ -57,20 +55,28 @@ final class GlassPresets {
     }
 
     /**
-     * Starting values, tuned on the phone (spec §3.1). Order: KEYS.
+     * Built-in looks, tuned on the phone on the Strands type (the default) and checked on the others.
+     * Order: KEYS. Frost, tint, refraction, colour split, rim, vibrancy, brightness, edge depth, shadow,
+     * bounce, tint colour, rim colour | Strands: curve, light inside, haze | 3D: density, thickness,
+     * reflection | ClearPDF: lens height, depth effect, highlight width | iOS 27: Clear-Tinted.
      */
     static final List<Preset> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
             new Preset("Default", true, DEFAULTS.clone()),
-            new Preset("Apple", true, new int[]{15, 10, 110, 60, 90, 140, 5, 110, 80, 100, 0, 0,
-                    50, 100, 100, 100, 100, 100, 100, 1, 100, 15}),
-            new Preset("Clear", true, new int[]{0, 0, 140, 120, 120, 100, 0, 120, 60, 80, 0, 0,
-                    50, 100, 100, 100, 100, 100, 100, 1, 100, 15}),
-            new Preset("Frosted", true, new int[]{85, 20, 70, 40, 80, 120, 10, 90, 100, 70, WHITE, 0,
-                    50, 100, 100, 100, 100, 100, 100, 1, 100, 15}),
-            new Preset("Dark", true, new int[]{40, 60, 90, 50, 70, 80, -25, 100, 140, 60, BLACK, 0,
-                    50, 100, 100, 100, 100, 100, 100, 1, 100, 15}),
-            new Preset("Vivid", true, new int[]{10, 15, 130, 220, 150, 190, 5, 120, 100, 140, 0, 0,
-                    50, 100, 100, 100, 100, 100, 100, 1, 100, 15})));
+            // Clean and bright: a crisp rim, slightly vivid, little frost.
+            new Preset("Apple", true, new int[]{15, 10, 105, 60, 140, 140, 5, 105, 80, 100, 0, 0,
+                    50, 100, 100, 110, 100, 120, 100, 1, 100, 15}),
+            // Crisp clear glass: the wallpaper stays readable, a flat middle and a thin bright edge.
+            new Preset("Clear", true, new int[]{0, 0, 100, 70, 130, 110, 0, 100, 50, 80, 0, 0,
+                    70, 70, 40, 90, 70, 130, 80, 1, 60, 0}),
+            // Soft milky blur of the wallpaper with a light cool cast and hazy edges.
+            new Preset("Frosted", true, new int[]{100, 30, 60, 30, 80, 115, 15, 90, 100, 70, 0xFFE6EAF2, 0,
+                    35, 70, 200, 100, 130, 60, 120, 1, 150, 55}),
+            // Smoky dark glass; the strands stay bright inside it.
+            new Preset("Dark", true, new int[]{40, 10, 90, 40, 70, 70, -25, 100, 150, 60, 0, 0,
+                    50, 130, 60, 110, 120, 70, 100, 1, 80, 80}),
+            // Saturated and bright, with a clean colour split on the rim.
+            new Preset("Vivid", true, new int[]{10, 10, 110, 150, 150, 190, 5, 105, 100, 140, 0, 0,
+                    50, 140, 100, 120, 100, 170, 130, 1, 160, 8})));
 
     /** The first preset (built-ins first, then saved) whose values equal {@code current}; null = Custom. */
     static Preset match(int[] current, List<Preset> saved) {

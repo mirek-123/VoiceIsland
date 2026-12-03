@@ -30,6 +30,7 @@ final class PreviewHeader extends FrameLayout {
     private final int fullHeight;
     private final int stripHeight;
     private Bitmap wallpaperBitmap;
+    private Bitmap artBitmap;
     private IslandLayout layout;
     private float collapse;
     private ValueAnimator anim;
@@ -138,8 +139,16 @@ final class PreviewHeader extends FrameLayout {
         anim.start();
     }
 
-    /** The preview wallpaper (for PresetArt); null before the first layout. */
+    /** The preview wallpaper; null before the first layout. */
     Bitmap wallpaper() { return wallpaperBitmap; }
+
+    /** The same wallpaper without the date and clock, at a third of the size: what PresetArt draws the islands over. */
+    Bitmap artWallpaper() {
+        if (artBitmap == null && wallpaperBitmap != null) {
+            artBitmap = sampleWallpaper(Math.max(1, wallpaperBitmap.getWidth() / 3), Math.max(1, wallpaperBitmap.getHeight() / 3), false);
+        }
+        return artBitmap;
+    }
 
     /**
      * The real bubble's geometry (IslandLayout), with the card's top edge standing in for the top of
@@ -154,13 +163,14 @@ final class PreviewHeader extends FrameLayout {
         float cx = w / 2f + (l.cx - l.screenW / 2f) * k;
         island.setGeometry(cx, l.cy * k, l.hole * k, l.w * k, l.h * k, l.top * k, true);
         if (wallpaperBitmap == null || wallpaperBitmap.getWidth() != w) {
-            wallpaperBitmap = sampleWallpaper(w, fullHeight);
+            wallpaperBitmap = sampleWallpaper(w, fullHeight, true);
+            artBitmap = null;
             wallpaper.setImageBitmap(wallpaperBitmap);
             island.setBackdrop(wallpaperBitmap, new Rect(0, 0, w, fullHeight));
         }
     }
 
-    private Bitmap sampleWallpaper(int w, int h) {
+    private Bitmap sampleWallpaper(int w, int h, boolean withText) {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         c.drawColor(0xFF0B1030);
@@ -172,6 +182,7 @@ final class PreviewHeader extends FrameLayout {
             p.setShader(new RadialGradient(b[0] * w, b[1] * h, b[2] * w, colors[i], colors[i] & 0x00FFFFFF, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, p);
         }
+        if (!withText) return bmp;
         p.setShader(null);
         p.setColor(Color.WHITE);
         p.setTextAlign(Paint.Align.CENTER);

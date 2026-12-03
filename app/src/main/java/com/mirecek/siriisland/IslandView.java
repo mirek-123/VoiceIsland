@@ -1073,7 +1073,7 @@ final class IslandView extends View {
     }
 
     /** Superellipse |x/a|^n + |y/b|^n = 1 (n = 2 ellipse, ≈ 2.4 the island). */
-    private static void squircle(Path out, float left, float top, float w, float h, float n) {
+    static void squircle(Path out, float left, float top, float w, float h, float n) {
         float a = w / 2f, b = h / 2f, cx = left + a, cy = top + b, e = 2f / n;
         for (int i = 0; i < SQUIRCLE_STEPS; i++) {
             double t = 2 * Math.PI * i / SQUIRCLE_STEPS;

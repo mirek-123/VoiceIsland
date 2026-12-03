@@ -129,7 +129,10 @@ final class GlassPage implements SettingsNav.Page {
     private void refreshPresets() {
         List<GlassPresets.Preset> saved = PresetStore.saved(a);
         android.graphics.Bitmap wall = a.header().wallpaper();
-        String sig = GlassPresets.serialize(saved) + "|" + (wall == null ? 0 : wall.getGenerationId());
+        android.graphics.Bitmap art = a.header().artWallpaper();
+        // The cards depend on the saved presets, the wallpaper and what the island looks like around the glass.
+        String sig = GlassPresets.serialize(saved) + "|" + (wall == null ? 0 : wall.getGenerationId())
+                + "|" + Prefs.theme(a).id + "|" + Prefs.orb(a) + "|" + Prefs.night(a);
         GlassPresets.Preset now = GlassPresets.match(PresetStore.current(a), saved);
         if (!sig.equals(presetSig)) {
             presetSig = sig;
@@ -146,7 +149,7 @@ final class GlassPage implements SettingsNav.Page {
                 ImageView iv = new ImageView(a);
                 iv.setScaleType(SAVE_ID.equals(id) ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
                 if (SAVE_ID.equals(id)) iv.setImageResource(R.drawable.ic_add);
-                else iv.setImageBitmap(PresetArt.render(a, wall, find(all, id).values, aw, ah));
+                else iv.setImageBitmap(PresetArt.render(a, art, find(all, id).values, aw, ah));
                 return iv;
             }, id -> {
                 if (SAVE_ID.equals(id)) {
