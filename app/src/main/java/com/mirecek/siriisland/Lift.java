@@ -5,6 +5,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.ScrollView;
+import android.widget.HorizontalScrollView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,7 +47,10 @@ final class Lift {
                 ((ViewGroup) v).setClipToPadding(false);
             }
             ViewParent p = v.getParent();
-            if (!(p instanceof ViewGroup g) || p instanceof ScrollView || g.getId() == android.R.id.content) break;
+            // A horizontal card strip clips its own cards; lifting past it would un-clip the section around it
+            // and let scrolled cards spill out of the rounded box.
+            if (!(p instanceof ViewGroup g) || p instanceof ScrollView || p instanceof HorizontalScrollView
+                    || g.getId() == android.R.id.content) break;
             v = g;
         }
     }
