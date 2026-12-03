@@ -51,6 +51,7 @@ public final class SiriAccessibilityService extends AccessibilityService
     private IslandView island;
     private VoiceActivity voice;
     private boolean attached;
+    private TiltLight tilt;
     /** Package of the assistant the island is shown for, or null. */
     private String shownFor;
     private long previewUntil;
@@ -71,6 +72,7 @@ public final class SiriAccessibilityService extends AccessibilityService
         instance = this;
         wm = getSystemService(WindowManager.class);
         voice = new VoiceActivity(this);
+        tilt = new TiltLight(this, r -> { if (island != null) island.setLightRotation(r); });
         Prefs.get(this).registerOnSharedPreferenceChangeListener(this);
         triggers = Prefs.triggerApps(this);
         KeepAliveJob.schedule(this);
@@ -159,6 +161,8 @@ public final class SiriAccessibilityService extends AccessibilityService
                 applyGlass();
             }
             island.applyLook(this);
+            // The switch and Reduce Motion (folded into tiltLight) both decide whether the sensor listens.
+            if (Prefs.tiltLight(this)) tilt.start(); else tilt.stop();
         }
         refresh();
     }
@@ -273,6 +277,7 @@ public final class SiriAccessibilityService extends AccessibilityService
             applyGlass();
             island.applyLook(this);
             voice.start();
+            if (Prefs.tiltLight(this)) tilt.start();
             island.open();
         } else if (island.getTag() == CLOSING) {
             island.setTag(null);
@@ -296,6 +301,7 @@ public final class SiriAccessibilityService extends AccessibilityService
 
     private void detach() {
         if (!attached) return;
+        tilt.stop();
         attached = false;
         removeGrab();
         main.removeCallbacks(regrabFocus);

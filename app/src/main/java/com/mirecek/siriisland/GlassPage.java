@@ -54,6 +54,10 @@ final class GlassPage implements SettingsNav.Page {
         ui.add(g, ui.sliderRow("Glass tint", Prefs.TINT_PERCENT, 0, 90, 0, v -> v + " %", a::previewQuietly));
         note = ui.footnote(col, "");
 
+        LinearLayout tilt = ui.section(col, null);
+        ui.add(tilt, ui.switchRow("Light follows tilt", Prefs.GLASS_TILT_LIGHT, false));
+        ui.footnote(col, "The light on the rim slides around the edge as you tilt the phone, in every glass type. Off while Remove animations is on.");
+
         LinearLayout colours = ui.section(col, "Glass colours");
         tintColor = new ColorRow(ui, "Tint colour", Prefs.GLASS_TINT_COLOR);
         rimColor = new ColorRow(ui, "Rim colour", Prefs.GLASS_RIM_COLOR);

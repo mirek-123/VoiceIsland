@@ -33,6 +33,9 @@ final class PreviewHeader extends FrameLayout {
     private IslandLayout layout;
     private float collapse;
     private ValueAnimator anim;
+    private final TiltLight tilt;
+    /** Between the activity's onResume and onPause: the preview is on screen and may listen to the sensor. */
+    private boolean resumed;
 
     PreviewHeader(Context c, Ui ui) {
         super(c);
@@ -51,6 +54,7 @@ final class PreviewHeader extends FrameLayout {
         wallpaper.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(wallpaper, new LayoutParams(Ui.MATCH, Ui.MATCH));
         island = new IslandView(c);
+        tilt = new TiltLight(c, island::setLightRotation);
         voice = new VoiceActivity(c);
         island.setLevelSource(voice);
         addView(island, new LayoutParams(Ui.MATCH, Ui.MATCH));
@@ -70,10 +74,34 @@ final class PreviewHeader extends FrameLayout {
         island.applyLook(c);
         layout = IslandLayout.measure(c);
         relayout();
+        syncTilt();
+    }
+
+    /** The tilt sensor runs only while the switch is on and the preview is on screen. */
+    private void syncTilt() {
+        if (resumed && isAttachedToWindow() && Prefs.tiltLight(getContext())) tilt.start();
+        else tilt.stop();
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        syncTilt();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        tilt.stop();
+        super.onDetachedFromWindow();
+    }
+
+    /** Off screen: the tilt sensor is released until resume(). */
+    void pause() {
+        resumed = false;
+        tilt.stop();
     }
 
     /** Back on screen: the bubble shows its finished open state again, as the real one does while open. */
     void resume() {
+        resumed = true;
         applyPrefs();
         island.showStatic();
     }

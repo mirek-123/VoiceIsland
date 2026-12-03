@@ -121,6 +121,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         main.removeCallbacks(ticker);
+        header.pause();
         header.voice.stop();
         super.onPause();
     }
