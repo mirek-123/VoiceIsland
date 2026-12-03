@@ -19,6 +19,7 @@ final class StrandsGlassShader {
         "uniform float uRefraction;",
         "uniform float uLightOnly;",
         "uniform float uEdge;",       // width of the bent rim band, 1 = default (Edge depth)
+        "uniform float uCurve;",      // lens profile 0 soft dome .. 0.5 today .. 1 flat top, sharp edge
         WaveStyles.FUNCTIONS,
         StrandsLight.FUNCTIONS,
         "",
@@ -28,7 +29,7 @@ final class StrandsGlassShader {
         "",
         "float2 remap(float2 v, float rho, float f, out float bend) {",
         "    float r = min(rho, 0.9995);",
-        "    bend = pow(r, 5.17 / clamp(uEdge, 0.4, 2.0));",
+        "    bend = pow(r, 5.17 / clamp(uEdge, 0.4, 2.0) * pow(4.0, clamp(uCurve, 0.0, 1.0) - 0.5));",
         "    float k = clamp(uRefraction, 0.0, 1.8);",
         "    float sc = (1.0 - 0.278 * k * (1.0 - bend)) * (1.0 - 0.632 * k * bend) / (1.0 - 0.278 * k);",
         "    return v * sc * f;",

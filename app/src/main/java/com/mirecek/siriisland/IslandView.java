@@ -118,6 +118,14 @@ final class IslandView extends View {
     private float sCount = 3f, sAmplitude = 1f, sSpread = 1f, sThickness = 1f, sTaper = 1f;
     private float sIntensity = 1f, sSaturation = 1f, sHue, sSpeed = 1f, sEnergy = StrandsMotion.REST;
     private float refraction = GlassProfile.REFRACTION, dispersion = GlassProfile.DISPERSION, rim = GlassProfile.RIM;
+    /** Glass colours, rgba 0..1; alpha 0 = Auto. */
+    private final float[] tintColor = new float[4];
+    private final float[] rimColor = new float[4];
+    /** Light direction rotation from TiltLight, radians; 0 = the fixed light. */
+    private float lightRot;
+    private float strandsCurve = 0.5f, strandsFill = 1f, strandsHaze = 1f;
+    private float g3dIor = 1f, g3dThick = 1f, g3dReflect = 1f;
+    private float cpdfHeight = 1f, cpdfDepth = ClearPdfGlass.DEPTH_EFFECT, cpdfWidth = 1f;
     /** Glass extras (applyLook): edge band width and shadow strength, 1 = default. */
     private float edge = 1f, shadowK = 1f;
     /** Vibrancy and brightness of the wallpaper seen through the glass, baked into bitmapPaint. */
@@ -263,6 +271,21 @@ final class IslandView extends View {
         refraction = Prefs.pct(c, Prefs.GLASS_REFRACTION, 100);
         dispersion = Prefs.pct(c, Prefs.GLASS_DISPERSION, 100);
         rim = Prefs.pct(c, Prefs.GLASS_RIM, 100);
+        unpack(Prefs.get(c).getInt(Prefs.GLASS_TINT_COLOR, 0), tintColor);
+        unpack(Prefs.get(c).getInt(Prefs.GLASS_RIM_COLOR, 0), rimColor);
+        // Per-type options apply to their own type only, so values left on another type don't leak.
+        String kind = Prefs.glassKind(c);
+        boolean isStrands = Prefs.GLASS_STRANDS.equals(kind);
+        strandsCurve = isStrands ? Prefs.pct(c, Prefs.STRANDS_CURVE, 50) : 0.5f;
+        strandsFill = isStrands ? Prefs.pct(c, Prefs.STRANDS_FILL, 100) : 1f;
+        strandsHaze = isStrands ? Prefs.pct(c, Prefs.STRANDS_HAZE, 100) : 1f;
+        g3dIor = Prefs.pct(c, Prefs.G3D_IOR, 100);
+        g3dThick = Prefs.pct(c, Prefs.G3D_THICK, 100);
+        g3dReflect = Prefs.pct(c, Prefs.G3D_REFLECTION, 100);
+        cpdfHeight = Prefs.pct(c, Prefs.CPDF_HEIGHT, 100);
+        cpdfDepth = Prefs.get(c).getBoolean(Prefs.CPDF_DEPTH, true) ? ClearPdfGlass.DEPTH_EFFECT : 0f;
+        cpdfWidth = Prefs.pct(c, Prefs.CPDF_WIDTH, 100);
+        if (!Prefs.tiltLight(c)) lightRot = 0f;
         stretchReact = Prefs.stretchReact(c);
         glow = Prefs.glow(c);
         thinkingAnim = Prefs.thinkingAnimation(c);
@@ -874,6 +897,11 @@ final class IslandView extends View {
         // Pulling the jelly makes the glass catch more light and split more colour at the rim.
         s.setFloatUniform("uRim", rim * (1f + 0.6f * stretch));
         s.setFloatUniform("uDispersion", dispersion * (1f + 1.5f * stretch));
+        s.setFloatUniform("uTintColor", tintColor);
+        s.setFloatUniform("uRimColor", rimColor);
+        s.setFloatUniform("uLightRot", lightRot);
+        s.setFloatUniform("uFill", strandsFill);
+        s.setFloatUniform("uHaze", strandsHaze);
         // Drawn under the canvas jelly matrix: no extra stretch in the shader (drawLive overrides).
         s.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
     }
@@ -884,14 +912,17 @@ final class IslandView extends View {
         // ...and bend the light harder (Strands' refraction is capped at 1.8).
         s.setFloatUniform("uRefraction", Math.min(1.8f, refraction * (1f + 0.5f * stretch)));
         s.setFloatUniform("uEdge", edge);
+        s.setFloatUniform("uCurve", strandsCurve);
     }
 
     private void configureFluid(RuntimeShader s, float h) {
-        float edge = Math.min(0.3f, GlassProfile.FLUID_EDGE * this.edge) * h;
+        float edge = Math.min(0.3f, GlassProfile.FLUID_EDGE * this.edge * g3dThick) * h;
         s.setFloatUniform("uThick", edge);
         s.setFloatUniform("uZ", 2f * edge + GlassProfile.FLUID_GAP * h);
-        // Fluid Glass's index of refraction is 1 + 0.5 x refraction (FLUID_IOR at the default).
-        s.setFloatUniform("uIor", 1f + 0.5f * Math.min(1.8f, refraction * (1f + 0.5f * stretch)));
+        // Fluid Glass's index of refraction is 1 + 0.5 x refraction (FLUID_IOR at the default); Glass
+        // density scales the bending.
+        s.setFloatUniform("uIor", 1f + 0.5f * Math.min(1.8f, refraction * g3dIor * (1f + 0.5f * stretch)));
+        s.setFloatUniform("uReflect", g3dReflect);
     }
 
     private static final int SQUIRCLE_STEPS = 96;
@@ -991,10 +1022,10 @@ final class IslandView extends View {
             recordBackdrop();
             cpLens.setFloatUniform("uSize", w, h);
             cpLens.setFloatUniform("uOffset", backdropRect.left - left, backdropRect.top - top);
-            cpLens.setFloatUniform("uRefractionHeight", Math.min(h / 2f, ClearPdfGlass.refractionHeight(h) * edge));
+            cpLens.setFloatUniform("uRefractionHeight", Math.min(h / 2f, ClearPdfGlass.refractionHeight(h) * edge * cpdfHeight));
             cpLens.setFloatUniform("uRefractionAmount",
                     ClearPdfGlass.refractionAmount(h, Math.min(1.8f, refraction * (1f + 0.5f * stretch))));
-            cpLens.setFloatUniform("uDepthEffect", ClearPdfGlass.DEPTH_EFFECT);
+            cpLens.setFloatUniform("uDepthEffect", cpdfDepth);
             cpLens.setFloatUniform("uChromatic", ClearPdfGlass.CHROMATIC_ABERRATION * dispersion * (1f + 1.5f * stretch));
             if (jellyOn) cpLens.setFloatUniform("uJelly", jellyA, jellyB, jellyTx, jellyTy);
             else cpLens.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
@@ -1009,7 +1040,10 @@ final class IslandView extends View {
             canvas.restore();
         }
         int shade = Math.round(255 * light);
-        cpBodyPaint.setColor(Color.rgb(shade, shade, shade));
+        int bodyRgb = tintColor[3] > 0f
+                ? Color.rgb(Math.round(255 * tintColor[0]), Math.round(255 * tintColor[1]), Math.round(255 * tintColor[2]))
+                : Color.rgb(shade, shade, shade);
+        cpBodyPaint.setColor(bodyRgb);
         cpBodyPaint.setAlpha(Math.round(255 * (live || overBlur ? cpBody : 1f)));
         canvas.drawPath(path, cpBodyPaint);
 
@@ -1019,8 +1053,10 @@ final class IslandView extends View {
 
         float k = h / (ClearPdfGlass.BUTTON_HEIGHT_DP * dp);
         cpHighlight.setFloatUniform("uSize", w, h);
-        cpHighlight.setFloatUniform("uAngle", (float) Math.toRadians(ClearPdfGlass.HIGHLIGHT_ANGLE_DEG));
-        cpHighlight.setFloatUniform("uWidth", Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * k));
+        cpHighlight.setFloatUniform("uAngle", (float) Math.toRadians(ClearPdfGlass.HIGHLIGHT_ANGLE_DEG) + lightRot);
+        cpHighlight.setFloatUniform("uWidth", Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * k * cpdfWidth));
+        cpHighlight.setFloatUniform("uColor", rimColor[3] > 0f ? rimColor[0] : 1f,
+                rimColor[3] > 0f ? rimColor[1] : 1f, rimColor[3] > 0f ? rimColor[2] : 1f);
         cpHighlight.setFloatUniform("uAlpha", Math.min(1f, ClearPdfGlass.HIGHLIGHT_ALPHA * rim * (1f + 0.6f * stretch)));
         cpHighlightMatrix.setTranslate(left, top);
         cpHighlight.setLocalMatrix(cpHighlightMatrix);
@@ -1090,6 +1126,20 @@ final class IslandView extends View {
     }
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+
+    private static void unpack(int argb, float[] out) {
+        out[0] = Color.red(argb) / 255f;
+        out[1] = Color.green(argb) / 255f;
+        out[2] = Color.blue(argb) / 255f;
+        out[3] = argb == 0 ? 0f : 1f;
+    }
+
+    /** Tilt light: the rim light's rotation in radians. Redraws only when it moved more than 0.5°. */
+    void setLightRotation(float radians) {
+        if (Math.abs(radians - lightRot) < 0.0087f) return;
+        lightRot = radians;
+        invalidate();
+    }
 
     private static float clamp(float x, float lo, float hi) { return Math.max(lo, Math.min(hi, x)); }
 }

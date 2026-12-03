@@ -30,6 +30,11 @@ final class StrandsLight {
         "uniform float uRim;",
         "uniform float uStrands;",     // 1 Strands light, 0 a WaveStyles style
         "uniform float uDispersion;",
+        "uniform float4 uTintColor;",  // glass body colour (a 0 = Auto: today's)
+        "uniform float4 uRimColor;",   // rim light colour (a 0 = Auto)
+        "uniform float uLightRot;",    // light direction rotation, rad (0 = today; tilt light)
+        "uniform float uFill;",        // strand colour filling the body, 1 = today (Strands lens option)
+        "uniform float uHaze;",        // milky haze near the rim, 1 = today (Strands lens option)
         "uniform float uThink;",       // thinking layer 0..1 (eased in and out)
         "uniform float uThinkT;",      // thinking clock, s
         // React Bits Strands props (1 = its default unless noted).
@@ -259,29 +264,34 @@ final class StrandsLight {
         // iOS 27 rim colour; dark and light orbs crossfade by uLight.
         "float3 orbShade(float3 bg, float3 col, float3 L, float halo, float2 v, float rho, float bend, float level) {",
         "    float r = min(rho, 0.9995);",
-        "    float2 d = v / max(length(v), 1e-6);",
+        "    float2 d0 = v / max(length(v), 1e-6);",
+        // Light directions are fixed in light space; tilt rotates the light, so rotate d the other way.
+        "    float cr = cos(uLightRot), sr = sin(uLightRot);",
+        "    float2 d = float2(cr * d0.x + sr * d0.y, -sr * d0.x + cr * d0.y);",
         "    float rq = (r - 0.985) / 0.011;",
         "    float ring = exp(-rq * rq);",
         "    float key = 0.4 * pow(max(0.0, d.x * 0.94 - d.y * 0.34), 6.0) + 0.2 * pow(max(0.0, -d.x * 0.5 + d.y * 0.87), 6.0);",
         "    float hzk = 0.25 + 0.7 * pow(max(0.0, -d.x * 0.6 + d.y * 0.8), 2.0) + pow(max(0.0, d.x * 0.8 - d.y * 0.6), 2.0);",
         "    float hq = (1.0 - r) / 0.09;",
-        "    float haze = exp(-hq * hq) * hzk * 0.13 * uRim;",
-        "    float3 rimCol = mix(float3(0.651), float3(0.859), uLight);",
+        "    float haze = exp(-hq * hq) * hzk * 0.13 * uRim * uHaze;",
+        "    float3 rimCol = mix(mix(float3(0.651), float3(0.859), uLight), uRimColor.rgb, uRimColor.a);",
+        "    float3 specCol = mix(float3(1.0), uRimColor.rgb, uRimColor.a);",
         "    float cover = mix(1.0, uBody, uHasBackdrop);",
-        "    float3 darkBase = mix(bg, float3(0.04), cover);",
+        "    float3 darkBase = mix(bg, mix(float3(0.04), uTintColor.rgb, uTintColor.a), cover);",
         // The rim catches light where the jelly is pulled (uLean points along the pull).
         "    float2 ld = uLean / max(length(uLean), 1e-4);",
-        "    float pull = uStretch * pow(max(0.0, dot(d, ld)), 4.0);",
-        "    float3 dark = darkBase + col * (1.0 + 0.1 * bend * uRim) + ring * key * uRim * (1.0 + 0.4 * level)",
+        "    float pull = uStretch * pow(max(0.0, dot(d0, ld)), 4.0);",
+        "    float3 dark = darkBase + col * uFill * (1.0 + 0.1 * bend * uRim) + specCol * (ring * key * uRim * (1.0 + 0.4 * level))",
         "        + haze * float3(1.0, 1.02, 1.04) * (1.0 + 2.0 * pull) + rimCol * ring * (0.25 + 1.2 * pull);",
         "    float lz = dot(d * r, float2(-0.55, 0.83));",
         "    float3 body = mix(float3(0.885, 0.893, 0.915), float3(0.972, 0.975, 0.983), 0.5 + 0.5 * lz);",
         "    float fres = smoothstep(0.8, 1.0, r);",
         "    body = mix(body, float3(0.82, 0.83, 0.86), fres * fres * 0.5);",
+        "    body = mix(body, uTintColor.rgb, uTintColor.a * 0.85);",
         "    float3 lit = lightInk(L, halo, mix(bg, body, cover));",
         "    float sq = (r - 0.955) / 0.03;",
         "    float spec = exp(-sq * sq) * pow(max(0.0, dot(d, float2(-0.55, 0.83))), 3.0);",
-        "    lit = mix(lit, float3(1.0), clamp(spec * 0.85 * uRim + haze * 0.6, 0.0, 1.0));",
+        "    lit = mix(lit, specCol, clamp(spec * 0.85 * uRim + haze * 0.6, 0.0, 1.0));",
         "    lit = mix(lit, rimCol, ring * 0.35);",
         "    lit = mix(lit, float3(1.0), clamp(ring * pull * 0.9, 0.0, 1.0));",
         // Strands' light orb: a hairline darker edge just inside the outline.

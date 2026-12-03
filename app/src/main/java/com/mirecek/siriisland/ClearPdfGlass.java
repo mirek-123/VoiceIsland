@@ -142,6 +142,7 @@ final class ClearPdfGlass {
             "uniform float uAngle;",
             "uniform float uWidth;",
             "uniform float uAlpha;",
+            "uniform float3 uColor;",
             SDF,
             "half4 main(float2 coord) {",
             "    float2 halfSize = uSize * 0.5;",
@@ -152,6 +153,6 @@ final class ClearPdfGlass {
             "    float2 grad = gradSdRoundedRect(p, halfSize, min(radius * 1.5, radius));",
             "    float d = dot(grad, float2(cos(uAngle), sin(uAngle)));",
             "    float a = ring * abs(d) * uAlpha;",
-            "    return half4(a, a, a, a);",
+            "    return half4(half3(uColor * a), a);",
             "}");
 }

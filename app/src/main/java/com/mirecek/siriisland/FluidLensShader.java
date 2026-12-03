@@ -18,6 +18,7 @@ final class FluidLensShader {
         "uniform float uIor;",
         "uniform float uThick;",  // edge radius, px (the slab is 4 x uThick thick)
         "uniform float uZ;",      // height of the slab centre above the screen, px
+        "uniform float uReflect;",  // studio reflection strength, 1 = today
         WaveStyles.FUNCTIONS,
         StrandsLight.FUNCTIONS,
         "",
@@ -101,11 +102,13 @@ final class FluidLensShader {
         "    float cosi = clamp(-dot(rd, n), 0.0, 1.0);",
         "    float f0 = pow((uIor - 1.0) / (uIor + 1.0), 2.0);",
         "    float fres = f0 + (1.0 - f0) * pow(1.0 - cosi, 5.0);",
-        "    float3 m = reflect(rd, n);",
+        "    float3 m0 = reflect(rd, n);",
+        "    float cr = cos(uLightRot), sr = sin(uLightRot);",
+        "    float3 m = float3(cr * m0.x - sr * m0.y, sr * m0.x + cr * m0.y, m0.z);",
         "    float2 a = float2(atan(m.x, m.z), -m.y);",
         "    float key = smoothstep(0.42, 0.22, abs(a.x + 0.62)) * smoothstep(0.3, 0.12, abs(a.y - 0.5));",
         "    float strip = smoothstep(0.12, 0.05, abs(a.x - 0.95)) * smoothstep(0.8, 0.35, abs(a.y - 0.05));",
-        "    c += float3(clamp(18.0 * key + 8.0 * strip, 0.0, 1.0)) * fres;",
+        "    c += mix(float3(1.0), uRimColor.rgb, uRimColor.a) * (clamp(18.0 * key + 8.0 * strip, 0.0, 1.0) * fres * uReflect);",
         "    return half4(half3(clamp(c, 0.0, 1.0)), 1.0);",
         "}");
 }
