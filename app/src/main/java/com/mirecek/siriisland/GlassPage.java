@@ -1,24 +1,42 @@
 package com.mirecek.siriisland;
 
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Strands lens, 3D glass or ClearPDF Glass, live wallpaper on/off, Clear ↔ Frosted, tint, light,
- * the wallpaper's colour through the glass, edge and shadow, bounce, and how switches and sliders feel.
+ * Glass presets (built-in and saved), Strands lens, 3D glass or ClearPDF Glass, Clear ↔ Frosted, tint,
+ * glass colours (tint and rim), the selected type's own options, light, the wallpaper's colour through the glass,
+ * edge and shadow, bounce, and how switches and sliders feel.
  */
 final class GlassPage implements SettingsNav.Page {
     private final MainActivity a;
+    private final LinearLayout col;
     private final View root;
     private final Ui.Choice kind;
     private final Ui.Choice mode;
     private final TextView note;
+    private final LinearLayout presetsHolder;
+    private final TextView presetsLabel;
+    private Ui.Choice presets;
+    private String presetSig = "";
+    private final ColorRow tintColor, rimColor;
+    private final LinearLayout typeOptions;
+    private String typeShown = "";
 
     GlassPage(MainActivity a) {
         this.a = a;
         Ui ui = a.ui();
-        LinearLayout col = ui.column();
+        col = ui.column();
+        presetsLabel = ui.footnote(col, "");
+        LinearLayout ps = ui.section(col, "Presets");
+        presetsHolder = new LinearLayout(a);
+        presetsHolder.setOrientation(LinearLayout.VERTICAL);
+        ps.addView(presetsHolder);
         LinearLayout behind = ui.section(col, "Behind the island");
         mode = ui.segmented(Prefs.GLASS_MODE, new String[]{Prefs.MODE_LIQUID, Prefs.MODE_BLUR, Prefs.MODE_OFF},
                 new String[]{"Liquid glass", "Android blur", "Off"}, Prefs.glassMode(a));
@@ -35,6 +53,17 @@ final class GlassPage implements SettingsNav.Page {
                 v -> v == 0 ? "Clear" : v == 100 ? "Frosted" : v + " %", a::previewQuietly));
         ui.add(g, ui.sliderRow("Glass tint", Prefs.TINT_PERCENT, 0, 90, 0, v -> v + " %", a::previewQuietly));
         note = ui.footnote(col, "");
+
+        LinearLayout colours = ui.section(col, "Glass colours");
+        tintColor = new ColorRow(ui, "Tint colour", Prefs.GLASS_TINT_COLOR);
+        rimColor = new ColorRow(ui, "Rim colour", Prefs.GLASS_RIM_COLOR);
+        ui.add(colours, tintColor.view());
+        ui.add(colours, rimColor.view());
+        ui.footnote(col, "Tint colour is the colour of the glass body; Glass tint sets how strong it is. Rim colour is the light on its edge; Rim sets how bright. Auto keeps the theme's look.");
+
+        typeOptions = new LinearLayout(a);
+        typeOptions.setOrientation(LinearLayout.VERTICAL);
+        col.addView(typeOptions);
         LinearLayout lens = ui.section(col, "Glass light");
         ui.add(lens, ui.sliderRow("Refraction", Prefs.GLASS_REFRACTION, 0, 180, 100, v -> v + " %", a::previewQuietly));
         ui.add(lens, ui.sliderRow("Chromatic aberration", Prefs.GLASS_DISPERSION, 0, 300, 100, v -> v == 0 ? "Off" : v + " %", a::previewQuietly));
@@ -75,11 +104,138 @@ final class GlassPage implements SettingsNav.Page {
         refresh();
     }
 
+    private static final String SAVE_ID = "\u0000save";
+
+    private static GlassPresets.Preset find(List<GlassPresets.Preset> all, String name) {
+        for (GlassPresets.Preset p : all) if (p.name.equals(name)) return p;
+        throw new IllegalArgumentException(name);
+    }
+
+    /** Rebuilds the preset cards when the saved presets or the wallpaper changed; otherwise only re-selects. */
+    private void refreshPresets() {
+        List<GlassPresets.Preset> saved = PresetStore.saved(a);
+        android.graphics.Bitmap wall = a.header().wallpaper();
+        String sig = GlassPresets.serialize(saved) + "|" + (wall == null ? 0 : wall.getGenerationId());
+        GlassPresets.Preset now = GlassPresets.match(PresetStore.current(a), saved);
+        if (!sig.equals(presetSig)) {
+            presetSig = sig;
+            List<GlassPresets.Preset> all = new ArrayList<>(GlassPresets.BUILT_IN);
+            all.addAll(saved);
+            String[] ids = new String[all.size() + 1];
+            String[] names = new String[ids.length];
+            for (int i = 0; i < all.size(); i++) { ids[i] = all.get(i).name; names[i] = all.get(i).name; }
+            ids[ids.length - 1] = SAVE_ID;
+            names[ids.length - 1] = "+ Save";
+            int aw = Math.round(88 * a.getResources().getDisplayMetrics().density);
+            int ah = Math.round(56 * a.getResources().getDisplayMetrics().density);
+            presets = a.ui().cardRow(ids, names, null, id -> {
+                ImageView iv = new ImageView(a);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                if (SAVE_ID.equals(id)) iv.setImageResource(R.drawable.ic_add);
+                else iv.setImageBitmap(PresetArt.render(a, wall, find(all, id).values, aw, ah));
+                return iv;
+            }, id -> {
+                if (SAVE_ID.equals(id)) askSave();
+                else {
+                    PresetStore.apply(a, find(all, id));
+                    a.ui().resyncSliders(root);
+                }
+            }, id -> {
+                if (!SAVE_ID.equals(id) && !find(all, id).builtIn) askEdit(id);
+            });
+            presetsHolder.removeAllViews();
+            presetsHolder.addView(presets.view());
+        }
+        presets.select(now == null ? null : now.name);
+        presetsLabel.setText(now == null ? "Custom: your current look matches no preset." : "");
+        presetsLabel.setVisibility(now == null ? View.VISIBLE : View.GONE);
+    }
+
+    private void askSave() {
+        nameDialog("Save preset", "", name -> {
+            if (PresetStore.exists(a, name)) {
+                new android.app.AlertDialog.Builder(a)
+                        .setTitle("Replace \u201c" + name + "\u201d?")
+                        .setMessage("A preset with this name already exists.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Replace", (d, w) -> { PresetStore.save(a, name); refreshPresets(); })
+                        .show();
+            } else {
+                PresetStore.save(a, name);
+                refreshPresets();
+            }
+        });
+    }
+
+    private void askEdit(String name) {
+        new android.app.AlertDialog.Builder(a)
+                .setTitle(name)
+                .setItems(new String[]{"Rename", "Delete"}, (d, which) -> {
+                    if (which == 0) nameDialog("Rename preset", name, n -> { PresetStore.rename(a, name, n); refreshPresets(); });
+                    else { PresetStore.delete(a, name); refreshPresets(); }
+                })
+                .show();
+    }
+
+    /** Asks for a preset name; calls back only with a valid one (GlassPresets.validateName). */
+    private void nameDialog(String title, String start, java.util.function.Consumer<String> onName) {
+        android.widget.EditText in = new android.widget.EditText(a);
+        in.setSingleLine(true);
+        in.setText(start);
+        in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(GlassPresets.MAX_NAME)});
+        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(a)
+                .setTitle(title)
+                .setView(in)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null)
+                .create();
+        dlg.setOnShowListener(x -> dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String n = GlassPresets.validateName(in.getText().toString());
+            if (n == null) { in.setError("1\u201324 characters, not a built-in preset's name"); return; }
+            dlg.dismiss();
+            onName.accept(n);
+        }));
+        dlg.show();
+    }
+
+    /** The selected type's own options (Strands lens, 3D glass, ClearPDF Glass). */
+    private void refreshTypeOptions() {
+        String kind = Prefs.glassKind(a);
+        if (kind.equals(typeShown)) return;
+        typeShown = kind;
+        typeOptions.removeAllViews();
+        Ui ui = a.ui();
+        if (Prefs.GLASS_STRANDS.equals(kind)) {
+            LinearLayout s = ui.section(typeOptions, "Strands lens");
+            ui.add(s, ui.sliderRow("Lens curve", Prefs.STRANDS_CURVE, 0, 100, 50,
+                    v -> v < 34 ? "Soft dome" : v > 66 ? "Flat, sharp edge" : v == 50 ? "Default" : v + " %", a::previewQuietly));
+            ui.add(s, ui.sliderRow("Light inside the glass", Prefs.STRANDS_FILL, 0, 200, 100, v -> v + " %", a::previewQuietly));
+            ui.add(s, ui.sliderRow("Haze", Prefs.STRANDS_HAZE, 0, 200, 100, v -> v == 0 ? "Off" : v + " %", a::previewQuietly));
+            ui.footnote(typeOptions, "Lens curve: a soft dome bends light across the whole bubble; a flat top keeps the middle clear and bends only at a sharp edge. Light inside the glass is how much of the strands' colour fills it (Ribbon glow on the Waves page is the glow around them). Haze is the milky light near the rim.");
+        } else if (Prefs.GLASS_3D.equals(kind)) {
+            LinearLayout s = ui.section(typeOptions, "3D glass");
+            ui.add(s, ui.sliderRow("Glass density", Prefs.G3D_IOR, 50, 200, 100, v -> v + " %", a::previewQuietly));
+            ui.add(s, ui.sliderRow("Thickness", Prefs.G3D_THICK, 50, 200, 100, v -> v + " %", a::previewQuietly));
+            ui.add(s, ui.sliderRow("Reflection", Prefs.G3D_REFLECTION, 0, 200, 100, v -> v == 0 ? "Off" : v + " %", a::previewQuietly));
+            ui.footnote(typeOptions, "Glass density is how strongly the glass bends light, from water to diamond, on top of Refraction. Thickness turns a thin pane into a thick slab. Reflection is the studio light reflected on its surface.");
+        } else if (Prefs.GLASS_CLEARPDF.equals(kind)) {
+            LinearLayout s = ui.section(typeOptions, "ClearPDF Glass");
+            ui.add(s, ui.sliderRow("Lens height", Prefs.CPDF_HEIGHT, 50, 200, 100, v -> v + " %", a::previewQuietly));
+            ui.add(s, ui.switchRow("Depth effect", Prefs.CPDF_DEPTH, true));
+            ui.add(s, ui.sliderRow("Highlight width", Prefs.CPDF_WIDTH, 50, 400, 100, v -> v + " %", a::previewQuietly));
+            ui.footnote(typeOptions, "Lens height is how wide the bent band at the edge is. Depth effect pushes the edge out in 3D. Highlight width goes from a hairline to a broad shine.");
+        }
+    }
+
     @Override public String title() { return "Glass"; }
 
     @Override public View view() { return root; }
 
     @Override public void refresh() {
+        refreshPresets();
+        tintColor.refresh();
+        rimColor.refresh();
+        refreshTypeOptions();
         kind.select(Prefs.glassKind(a));
         mode.select(Prefs.glassMode(a));
         String s;

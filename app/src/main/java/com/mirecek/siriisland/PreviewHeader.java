@@ -115,6 +115,9 @@ final class PreviewHeader extends FrameLayout {
      * the screen. Only when the card is too short (the strip on sub-pages) is everything scaled down
      * together, so width, height, corner shape and camera size keep the real proportions.
      */
+    /** The preview wallpaper (for PresetArt); null before the first layout. */
+    Bitmap wallpaper() { return wallpaperBitmap; }
+
     private void relayout() {
         int w = island.getWidth(), h = island.getHeight();
         if (w == 0 || h == 0 || layout == null) return;
