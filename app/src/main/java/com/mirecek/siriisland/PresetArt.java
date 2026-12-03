@@ -153,23 +153,25 @@ final class PresetArt {
         hz.setMaskFilter(new BlurMaskFilter(Math.max(1f, 4 * dp), BlurMaskFilter.Blur.NORMAL));
         cv.drawPath(shape, hz);
 
-        // Colour split: a cyan and a magenta fringe, offset against each other, growing with the dispersion.
-        float fringe = Math.max(0f, Math.min(0.8f, split * 0.35f));
+        // Colour split: a soft spectral fringe all round the rim, red just outside and blue just inside
+        // (green between them), growing with the dispersion.
+        float fringe = Math.max(0f, Math.min(0.7f, split * 0.3f));
         if (fringe > 0.02f) {
             Paint fr = new Paint(Paint.ANTI_ALIAS_FLAG);
             fr.setStyle(Paint.Style.STROKE);
-            fr.setStrokeWidth(1.3f * dp);
-            float off = 0.8f * dp * Math.min(2f, split);
-            fr.setColor(Color.argb(clamp255(255 * fringe), 70, 220, 255));
-            cv.save();
-            cv.translate(off, off);
-            cv.drawPath(shape, fr);
-            cv.restore();
-            fr.setColor(Color.argb(clamp255(255 * fringe), 255, 90, 220));
-            cv.save();
-            cv.translate(-off, -off);
-            cv.drawPath(shape, fr);
-            cv.restore();
+            fr.setStrokeWidth(1.4f * dp);
+            fr.setMaskFilter(new BlurMaskFilter(Math.max(1f, 0.9f * dp), BlurMaskFilter.Blur.NORMAL));
+            float off = 0.9f * dp * Math.min(2f, split);
+            int[] fringeRgb = {Color.rgb(255, 70, 60), Color.rgb(90, 255, 120), Color.rgb(70, 110, 255)};
+            float[] shift = {1f, 0f, -1f};
+            for (int i = 0; i < 3; i++) {
+                fr.setColor(fringeRgb[i]);
+                fr.setAlpha(clamp255(255 * fringe * (i == 1 ? 0.5f : 1f)));
+                cv.save();
+                cv.scale(1f + shift[i] * off / (bw / 2f), 1f + shift[i] * off / (bh / 2f), bub.centerX(), bub.centerY());
+                cv.drawPath(shape, fr);
+                cv.restore();
+            }
         }
         cv.restore();
 

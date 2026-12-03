@@ -52,9 +52,12 @@ final class StrandsLight {
         "uniform float uStretch;",     // jelly stretch 0..1
         // Jelly transform of the live glass about the island centre: scale x, scale y, shift x, shift y
         // (px). The live glass is drawn unstretched so the wallpaper stays put; the shader stretches it.
-        "uniform float4 uJelly;");
+        "uniform float4 uJelly;",
+        Spectral.UNIFORMS);
 
     static final String FUNCTIONS = String.join("\n",
+        Spectral.JITTER,
+        "",
         "float2 jellyIn(float2 ip) {",
         "    float2 hs = uSize * 0.5;",
         "    return hs + (ip - hs - uJelly.zw) / uJelly.xy;",

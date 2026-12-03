@@ -1042,6 +1042,8 @@ final class IslandView extends View {
         s.setFloatUniform("uFill", strandsFill);
         s.setFloatUniform("uHaze", strandsHaze);
         s.setFloatUniform("uFrost", frost);
+        s.setFloatUniform("uSpec7", Spectral.W7);
+        s.setFloatUniform("uSpec5", Spectral.W5);
         // Drawn under the canvas jelly matrix: no extra stretch in the shader (drawLive overrides).
         s.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
     }
@@ -1143,7 +1145,8 @@ final class IslandView extends View {
 
     private void ensureClearPdf() {
         if (cpLens != null) return;
-        cpLens = new RuntimeShader(ClearPdfGlass.LENS);
+        cpLens = new RuntimeShader(ClearPdfGlass.ISLAND_LENS);
+        cpLens.setFloatUniform("uSpec7", Spectral.W7);
         cpHighlight = new RuntimeShader(ClearPdfGlass.HIGHLIGHT);
         cpVibrancy = RenderEffect.createColorFilterEffect(
                 new android.graphics.ColorMatrixColorFilter(ClearPdfGlass.vibrancyMatrix()));

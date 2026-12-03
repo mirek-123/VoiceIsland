@@ -117,13 +117,7 @@ final class ClearPdfGlass {
             "    }",
             "}");
 
-    /**
-     * Kyant's RoundedRectRefractionWithDispersion (capsule radius), plus the island's jelly: uJelly
-     * (a, b, tx, ty) scales the glass about its centre and shifts it, so the lens follows the pull
-     * while the wallpaper stays put. {@code coord} is in the backdrop's space; uOffset moves it into
-     * the bubble's.
-     */
-    static final String LENS = String.join("\n",
+    private static final String LENS_UNIFORMS = String.join("\n",
             "uniform shader content;",
             "uniform float2 uSize;",
             "uniform float2 uOffset;",
@@ -131,7 +125,10 @@ final class ClearPdfGlass {
             "uniform float uRefractionAmount;",
             "uniform float uDepthEffect;",
             "uniform float uChromatic;",
-            "uniform float4 uJelly;",
+            "uniform float4 uJelly;");
+
+    /** The lens up to the refracted point; {@code d * grad} is the refraction displacement. */
+    private static final String LENS_GEOMETRY = String.join("\n",
             SDF,
             "float circleMap(float x) { return 1.0 - sqrt(1.0 - x * x); }",
             "half4 main(float2 coord) {",
@@ -145,7 +142,17 @@ final class ClearPdfGlass {
             "    float d = circleMap(1.0 - -sd / uRefractionHeight) * -uRefractionAmount;",
             "    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));",
             "    float2 grad = normalize(gradSdRoundedRect(p, halfSize, gradRadius) + uDepthEffect * normalize(p + 1e-4));",
-            "    float2 refracted = coord + d * grad;",
+            "    float2 refracted = coord + d * grad;");
+
+    /**
+     * Kyant's RoundedRectRefractionWithDispersion (capsule radius), plus the island's jelly: uJelly
+     * (a, b, tx, ty) scales the glass about its centre and shifts it, so the lens follows the pull
+     * while the wallpaper stays put. {@code coord} is in the backdrop's space; uOffset moves it into
+     * the bubble's.
+     */
+    static final String LENS = String.join("\n",
+            LENS_UNIFORMS,
+            LENS_GEOMETRY,
             "    float2 disp = d * grad * (uChromatic * (p.x * p.y) / (halfSize.x * halfSize.y));",
             "    half4 color = half4(0.0);",
             "    half4 red = content.eval(refracted + disp);",
@@ -162,6 +169,33 @@ final class ClearPdfGlass {
             "    color.b += blue.b / 3.0; color.a += blue.a / 7.0;",
             "    half4 purple = content.eval(refracted - disp);",
             "    color.r += purple.r / 7.0; color.b += purple.b / 3.0; color.a += purple.a / 7.0;",
+            "    return color;",
+            "}");
+
+    /** How far the colours spread along the refraction displacement at Chromatic aberration 100 %, as a share of it (red end to blue end: twice this). */
+    static final float ISLAND_SPREAD = 0.2f;
+
+    /**
+     * The same lens for the island, with a smooth chromatic aberration all round the rim: the wallpaper is
+     * read at 7 points along the refraction displacement (red refracts least, blue most), whatever the
+     * position on the rim, and weighed by {@link Spectral#W7}. Kyant's own split ({@link #LENS}, kept for
+     * the tab bar and the controls) is proportional to x * y: nothing along the middle of each side.
+     */
+    static final String ISLAND_LENS = String.join("\n",
+            LENS_UNIFORMS,
+            "uniform float3 uSpec7[7];",  // Spectral.W7
+            Spectral.JITTER,
+            LENS_GEOMETRY,
+            "    float2 disp = d * grad * (uChromatic * " + ISLAND_SPREAD + ");",
+            "    if (abs(uChromatic) < 0.001) return content.eval(refracted);",
+            "    float jit = specJit(coord);",
+            "    half4 color = half4(0.0);",
+            "    for (int i = 0; i < 7; i++) {",
+            "        float t = float(i) / 3.0 - 1.0 + jit * 0.33;",
+            "        half4 s = content.eval(refracted + disp * t);",
+            "        color.rgb += s.rgb * half3(uSpec7[i]);",
+            "        color.a += s.a / 7.0;",
+            "    }",
             "    return color;",
             "}");
 
