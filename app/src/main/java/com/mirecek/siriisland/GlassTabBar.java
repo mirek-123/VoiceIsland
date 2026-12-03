@@ -154,6 +154,7 @@ final class GlassTabBar extends FrameLayout implements Ui.Choice {
         pill.setColor(PILL);
         backdropPaint.setColor(Ui.CARD);
         innerShadow.setColor(Color.BLACK);
+        highlight.setFloatUniform("uColor", 1f, 1f, 1f);
         highlightPaint.setShader(highlight);
         highlightPaint.setBlendMode(BlendMode.PLUS);
         lens.setFloatUniform("uDepthEffect", 0f);

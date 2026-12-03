@@ -1053,7 +1053,7 @@ final class IslandView extends View {
 
         float k = h / (ClearPdfGlass.BUTTON_HEIGHT_DP * dp);
         cpHighlight.setFloatUniform("uSize", w, h);
-        cpHighlight.setFloatUniform("uAngle", (float) Math.toRadians(ClearPdfGlass.HIGHLIGHT_ANGLE_DEG) + lightRot);
+        cpHighlight.setFloatUniform("uAngle", (float) Math.toRadians(ClearPdfGlass.HIGHLIGHT_ANGLE_DEG) - lightRot);
         cpHighlight.setFloatUniform("uWidth", Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * k * cpdfWidth));
         cpHighlight.setFloatUniform("uColor", rimColor[3] > 0f ? rimColor[0] : 1f,
                 rimColor[3] > 0f ? rimColor[1] : 1f, rimColor[3] > 0f ? rimColor[2] : 1f);
