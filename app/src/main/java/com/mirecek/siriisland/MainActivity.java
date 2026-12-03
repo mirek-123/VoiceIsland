@@ -194,7 +194,7 @@ public final class MainActivity extends Activity {
     void confirmReset() {
         new AlertDialog.Builder(this)
                 .setTitle("Reset to defaults?")
-                .setMessage("All Voice Island settings go back to their defaults.")
+                .setMessage("All Voice Island settings go back to their defaults. Your saved glass presets are kept.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Reset", (d, w) -> {
                     String sound = Prefs.customSound(this);
@@ -206,7 +206,10 @@ public final class MainActivity extends Activity {
                             // Permission was already gone.
                         }
                     }
-                    Prefs.get(this).edit().clear().commit();
+                    String presets = Prefs.get(this).getString(Prefs.GLASS_PRESETS_USER, null);
+                    SharedPreferences.Editor e = Prefs.get(this).edit().clear();
+                    if (presets != null) e.putString(Prefs.GLASS_PRESETS_USER, presets);
+                    e.commit();
                     Toast.makeText(this, "Settings reset", Toast.LENGTH_SHORT).show();
                     recreate();
                 })
