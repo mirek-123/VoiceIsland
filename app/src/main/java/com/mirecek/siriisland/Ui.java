@@ -23,6 +23,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 
@@ -259,6 +260,7 @@ final class Ui {
         // Spans the full row (negative margins) so the lens has room at both ends; the padding keeps
         // the track aligned with the label.
         SeekBar bar = new GlassSlider(c);
+        bar.setTag(R.id.pref_key, new Object[]{key, def});
         bar.setPadding(px(32), 0, px(32), 0);
         bar.setMin(min);
         bar.setMax(max);
@@ -287,11 +289,26 @@ final class Ui {
     }
 
     Choice cardPicker(String key, String[] ids, String[] names, String selected, Function<String, View> art) {
-        return new Cards(key, ids, names, selected, art, false);
+        return new Cards(key, ids, names, selected, art, false, null, null);
     }
 
     Choice gridPicker(String key, String[] ids, String[] names, String selected, Function<String, View> art) {
-        return new Cards(key, ids, names, selected, art, true);
+        return new Cards(key, ids, names, selected, art, true, null, null);
+    }
+
+    /** A card row that writes no pref itself: the callbacks decide what a tap / long press does. */
+    Choice cardRow(String[] ids, String[] names, String selected, Function<String, View> art,
+                   Consumer<String> onPick, Consumer<String> onLongPress) {
+        return new Cards(null, ids, names, selected, art, false, onPick, onLongPress);
+    }
+
+    /** Moves every pref slider under {@code root} to its pref's current value (after a preset). */
+    void resyncSliders(View root) {
+        if (root instanceof SeekBar bar && bar.getTag(R.id.pref_key) instanceof Object[] t) {
+            int v = Prefs.get(c).getInt((String) t[0], (Integer) t[1]);
+            if (bar.getProgress() != v) bar.setProgress(v); // onProgressChanged(user = false): updates the label only
+        }
+        if (root instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) resyncSliders(g.getChildAt(i));
     }
 
     /** Small capsule action button for rows: 48 dp tap area, drawn 34 dp tall, accent filled. */
@@ -351,16 +368,19 @@ final class Ui {
         private final String[] ids;
         private final View[] cards;
 
-        Cards(String key, String[] ids, String[] names, String selected, Function<String, View> art, boolean grid) {
+        Cards(String key, String[] ids, String[] names, String selected, Function<String, View> art, boolean grid,
+              Consumer<String> onPick, Consumer<String> onLongPress) {
             this.ids = ids;
             cards = new View[ids.length];
             for (int i = 0; i < ids.length; i++) {
                 String id = ids[i];
                 View card = card(names[i], art.apply(id), grid ? 46 : 56);
                 card.setOnClickListener(v -> {
-                    Prefs.get(c).edit().putString(key, id).apply();
+                    if (key != null) Prefs.get(c).edit().putString(key, id).apply();
+                    if (onPick != null) onPick.accept(id);
                     select(id);
                 });
+                if (onLongPress != null) card.setOnLongClickListener(v -> { onLongPress.accept(id); return true; });
                 cards[i] = card;
             }
             if (grid) {
