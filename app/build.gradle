@@ -11,8 +11,8 @@ android {
         // AGSL RuntimeShader needs Android 13+; HyperOS 3 is Android 15/16.
         minSdk 33
         targetSdk 36
-        versionCode 58
-        versionName "1.57"
+        versionCode 59
+        versionName "1.58"
     }
 
     buildFeatures {
