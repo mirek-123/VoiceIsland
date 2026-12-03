@@ -30,7 +30,7 @@ final class AssistantsPage implements SettingsNav.Page {
 
         LinearLayout known = ui.section(col, "Assistants");
         addRow(ui, known, pm, Assistants.XIAO_AI, "Xiao Ai", "HyperOS (China)", on);
-        addRow(ui, known, pm, Assistants.GOOGLE, "Gemini", "Floating panel · Google Assistant too", on);
+        addRow(ui, known, pm, Assistants.GOOGLE, "Gemini", "Floating panel · Google Assistant", on);
         ui.footnote(col, "Only installed apps can be turned on.");
 
         LinearLayout others = ui.section(col, "Other apps");

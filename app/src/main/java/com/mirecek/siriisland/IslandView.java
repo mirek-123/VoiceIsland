@@ -155,7 +155,7 @@ final class IslandView extends View {
     private boolean ios27ForcedFrost;
     /** Tab glass (ClearPDF's pressed tab-bar blob, drawTab): its options, and its shaders compiled on first use. */
     private boolean tabGlass;
-    private float tabLens = 1f, tabShadow = 1f, tabGlow = 1f, tabBodyA = ClearPdfGlass.tabBodyAlpha(0f);
+    private float tabLens = 1f, tabShadow = 1f, tabGlow = 1f, tabBodyA = ClearPdfGlass.tabBodyAlpha(0f, 0f);
     private RuntimeShader tabFinish;
     private android.graphics.RadialGradient tabGlowShader;
     private final Paint tabFinishPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -323,7 +323,7 @@ final class IslandView extends View {
         ios27 = Prefs.glassIos27(c);
         ios27Tinted = Prefs.pct(c, Prefs.IOS27_TINTED, GlassPresets.IOS27_TINTED_DEFAULT);
         tabGlass = Prefs.glassTab(c);
-        tabBodyA = ClearPdfGlass.tabBodyAlpha(Prefs.tint(c));
+        tabBodyA = ClearPdfGlass.tabBodyAlpha(Prefs.tint(c), frost);
         // Per-type options apply to their own type only.
         tabLens = tabGlass ? Prefs.pct(c, Prefs.TAB_LENS, 100) : 1f;
         tabShadow = tabGlass ? Prefs.pct(c, Prefs.TAB_SHADOW, 100) : 1f;
@@ -1041,6 +1041,7 @@ final class IslandView extends View {
         s.setFloatUniform("uLightRot", lightRot);
         s.setFloatUniform("uFill", strandsFill);
         s.setFloatUniform("uHaze", strandsHaze);
+        s.setFloatUniform("uFrost", frost);
         // Drawn under the canvas jelly matrix: no extra stretch in the shader (drawLive overrides).
         s.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
     }
@@ -1303,11 +1304,12 @@ final class IslandView extends View {
         canvas.restore();
     }
 
-    /** The pill's grey (0x404044), or a light grey on the light orb, tinted toward the tint colour like bodyColor. */
+    /** The pill's grey (0x404044), or a light grey on the light orb, milky when Frosted, tinted toward the tint colour like bodyColor. */
     private void tabBodyColor(float[] out) {
         float a = tintColor[3] * tintK;
+        float milk = lerp(0.6f, 0.97f, light);
         for (int i = 0; i < 3; i++) {
-            float base = lerp(ClearPdfGlass.TAB_PILL[i], ClearPdfGlass.TAB_PILL_LIGHT, light);
+            float base = lerp(lerp(ClearPdfGlass.TAB_PILL[i], ClearPdfGlass.TAB_PILL_LIGHT, light), milk, ClearPdfGlass.TAB_FROST_MILK * frost);
             float target = lerp(tintColor[i] * 0.45f, lerp(1f, tintColor[i], 0.6f), light);
             out[i] = lerp(base, target, a);
         }

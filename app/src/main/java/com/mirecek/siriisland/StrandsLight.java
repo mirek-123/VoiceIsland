@@ -36,6 +36,7 @@ final class StrandsLight {
         "uniform float uLightRot;",    // light direction rotation, rad (0 = today; tilt light)
         "uniform float uFill;",        // strand colour filling the body, 1 = today (Strands lens option)
         "uniform float uHaze;",        // milky haze near the rim, 1 = today (Strands lens option)
+        "uniform float uFrost;",       // Clear <-> Frosted 0..1: lets the blurred wallpaper through, milky
         "uniform float uThink;",       // thinking layer 0..1 (eased in and out)
         "uniform float uThinkT;",      // thinking clock, s
         // React Bits Strands props (1 = its default unless noted).
@@ -277,9 +278,11 @@ final class StrandsLight {
         "    float haze = exp(-hq * hq) * hzk * 0.13 * uRim * uHaze;",
         "    float3 rimCol = mix(mix(float3(0.651), float3(0.859), uLight), uRimColor.rgb, uRimColor.a);",
         "    float3 specCol = mix(float3(1.0), uRimColor.rgb, uRimColor.a);",
-        "    float cover = mix(1.0, uBody, uHasBackdrop);",
+        // Frosted glass is milky, not an opaque slab: the blurred wallpaper shows through a lighter body.
+        "    float fr = uFrost * uHasBackdrop;",
+        "    float cover = mix(1.0, uBody * (1.0 - 0.5 * fr), uHasBackdrop);",
         // The tint colour tints the glass, it never replaces it: smoky coloured glass on the dark orb.
-        "    float3 darkBase = mix(bg, mix(float3(0.04), uTintColor.rgb * 0.45, uTintColor.a * uTintK), cover);",
+        "    float3 darkBase = mix(bg, mix(mix(float3(0.04), float3(0.62, 0.66, 0.74), 0.55 * fr), uTintColor.rgb * 0.45, uTintColor.a * uTintK), cover);",
         // The rim catches light where the jelly is pulled (uLean points along the pull).
         "    float2 ld = uLean / max(length(uLean), 1e-4);",
         "    float pull = uStretch * pow(max(0.0, dot(d0, ld)), 4.0);",

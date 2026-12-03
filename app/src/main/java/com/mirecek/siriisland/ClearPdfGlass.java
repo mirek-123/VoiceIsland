@@ -63,9 +63,14 @@ final class ClearPdfGlass {
     /** The lens band at the rim stays clear: the body fades in over this many lens heights, down to this share of clear. */
     static final float TAB_BAND = 1.3f;
     static final float TAB_RIM_CLEAR = 0.85f;
+    /** Frosted lets the blurred wallpaper through the pill: its opacity drops by this share at Clear ↔ Frosted 100 %, and its grey turns milky. */
+    static final float TAB_FROST_SEE = 0.45f;
+    static final float TAB_FROST_MILK = 0.5f;
 
-    static float tabBodyAlpha(float tint) {
-        return TAB_BODY_MIN + (TAB_BODY_MAX - TAB_BODY_MIN) * clamp01(tint / GlassProfile.TINT_MAX);
+    /** The pill's opacity over the wallpaper for a Glass tint of {@code tint} (0..0.9) and Clear ↔ Frosted {@code frost} (0..1). */
+    static float tabBodyAlpha(float tint, float frost) {
+        float a = TAB_BODY_MIN + (TAB_BODY_MAX - TAB_BODY_MIN) * clamp01(tint / GlassProfile.TINT_MAX);
+        return a * (1f - TAB_FROST_SEE * clamp01(frost));
     }
 
     /** Lens values for a bubble {@code h} px tall, from the button's dp values. */

@@ -100,15 +100,18 @@ final class PresetArt {
         float ta = tinted ? GlassProfile.tintK(tint) : 0f;
         float[] tc = {Color.red(v[10]) / 255f, Color.green(v[10]) / 255f, Color.blue(v[10]) / 255f};
         int[] rgb = new int[3];
+        // Frosted glass is milky: a lighter body that lets the blurred wallpaper through (StrandsLight.orbShade).
+        float[] milk = {0.62f, 0.66f, 0.74f};
         for (int i = 0; i < 3; i++) {
-            float body = light ? lerp(0.93f, tc[i], ta * 0.6f) : lerp(tinted ? 0.04f : 0f, tc[i] * 0.45f, ta);
+            float dark = lerp(tinted ? 0.04f : 0f, milk[i], 0.55f * frost);
+            float body = light ? lerp(0.93f, tc[i], ta * 0.6f) : lerp(dark, tc[i] * 0.45f, ta);
             rgb[i] = Math.round(255 * body);
         }
         Paint bodyP = new Paint(Paint.ANTI_ALIAS_FLAG);
         bodyP.setColor(Color.rgb(rgb[0], rgb[1], rgb[2]));
         // The picture lets more of the wallpaper through than the live glass, so frost, vibrancy and brightness read.
         float cover = (GlassProfile.bodyAlpha(tint) - GlassProfile.BODY_CLEAR) / (GlassProfile.BODY_MAX - GlassProfile.BODY_CLEAR);
-        bodyP.setAlpha(clamp255(255 * (0.4f + 0.55f * Math.max(0f, Math.min(1f, cover)))));
+        bodyP.setAlpha(clamp255(255 * (0.4f + 0.55f * Math.max(0f, Math.min(1f, cover))) * (1f - 0.5f * frost)));
         cv.drawPath(shape, bodyP);
 
         // Camera patch at the top, as on the real island: the light-orb patch (smaller, softer) once the
