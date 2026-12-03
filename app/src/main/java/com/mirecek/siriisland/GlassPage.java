@@ -56,7 +56,7 @@ final class GlassPage implements SettingsNav.Page {
         clearRow.setOrientation(LinearLayout.VERTICAL);
         frostRow = ui.sliderRow("Clear ↔ Frosted", Prefs.GLASS_FROST, 0, 100, 0,
                 v -> v == 0 ? "Clear" : v == 100 ? "Frosted" : v + " %", a::previewQuietly);
-        tintedRow = ui.sliderRow("Clear ↔ Tinted", Prefs.IOS27_TINTED, 0, 100, 30,
+        tintedRow = ui.sliderRow("Clear ↔ Tinted", Prefs.IOS27_TINTED, 0, 100, GlassPresets.IOS27_TINTED_DEFAULT,
                 v -> v == 0 ? "Clear" : v == 100 ? "Tinted" : v + " %", a::previewQuietly);
         clearRow.addView(frostRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         clearRow.addView(tintedRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -155,6 +155,8 @@ final class GlassPage implements SettingsNav.Page {
                 } else {
                     PresetStore.apply(a, find(all, id));
                     a.ui().resyncSliders(root);
+                    typeShown = ""; // the Depth effect switch doesn't follow a preset: rebuild the options with the stored state
+                    refreshTypeOptions();
                 }
             }, id -> {
                 if (!SAVE_ID.equals(id) && !find(all, id).builtIn) askEdit(id);

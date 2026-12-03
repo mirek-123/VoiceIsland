@@ -81,4 +81,18 @@ public class GlassPresetsTest {
         assertNull(GlassPresets.validateName("x".repeat(25)));
         assertEquals("x".repeat(24), GlassPresets.validateName("x".repeat(24)));
     }
+
+    @Test
+    public void booleanDepthSurvivesJsonAndMatching() {
+        int depth = java.util.Arrays.asList(GlassPresets.KEYS).indexOf(Prefs.CPDF_DEPTH);
+        assertTrue(GlassPresets.isBoolean(Prefs.CPDF_DEPTH));
+        int[] off = GlassPresets.DEFAULTS.clone();
+        off[depth] = 0;
+        List<GlassPresets.Preset> saved = GlassPresets.parse(GlassPresets.serialize(
+                List.of(new GlassPresets.Preset("Flat", false, off))));
+        assertEquals(0, saved.get(0).values[depth]);
+        assertEquals("Flat", GlassPresets.match(off.clone(), saved).name);
+        // The same look with the depth effect on is Default, not "Flat".
+        assertEquals("Default", GlassPresets.match(GlassPresets.DEFAULTS.clone(), saved).name);
+    }
 }

@@ -14,7 +14,12 @@ final class PresetStore {
     static int[] current(Context c) {
         SharedPreferences p = Prefs.get(c);
         int[] v = new int[GlassPresets.KEYS.length];
-        for (int i = 0; i < v.length; i++) v[i] = p.getInt(GlassPresets.KEYS[i], GlassPresets.DEFAULTS[i]);
+        for (int i = 0; i < v.length; i++) {
+            String key = GlassPresets.KEYS[i];
+            v[i] = GlassPresets.isBoolean(key)
+                    ? (p.getBoolean(key, GlassPresets.DEFAULTS[i] != 0) ? 1 : 0)
+                    : p.getInt(key, GlassPresets.DEFAULTS[i]);
+        }
         return v;
     }
 
@@ -22,10 +27,14 @@ final class PresetStore {
         return GlassPresets.parse(Prefs.get(c).getString(Prefs.GLASS_PRESETS_USER, null));
     }
 
-    /** Writes all 12 values in one commit, so the island and preview redraw once. */
+    /** Writes all values in one commit, so the island and preview redraw once. */
     static void apply(Context c, GlassPresets.Preset preset) {
         SharedPreferences.Editor e = Prefs.get(c).edit();
-        for (int i = 0; i < GlassPresets.KEYS.length; i++) e.putInt(GlassPresets.KEYS[i], preset.values[i]);
+        for (int i = 0; i < GlassPresets.KEYS.length; i++) {
+            String key = GlassPresets.KEYS[i];
+            if (GlassPresets.isBoolean(key)) e.putBoolean(key, preset.values[i] != 0);
+            else e.putInt(key, preset.values[i]);
+        }
         e.commit();
     }
 
