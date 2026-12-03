@@ -130,13 +130,15 @@ final class GlassPage implements SettingsNav.Page {
             int ah = Math.round(56 * a.getResources().getDisplayMetrics().density);
             presets = a.ui().cardRow(ids, names, null, id -> {
                 ImageView iv = new ImageView(a);
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setScaleType(SAVE_ID.equals(id) ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
                 if (SAVE_ID.equals(id)) iv.setImageResource(R.drawable.ic_add);
                 else iv.setImageBitmap(PresetArt.render(a, wall, find(all, id).values, aw, ah));
                 return iv;
             }, id -> {
-                if (SAVE_ID.equals(id)) askSave();
-                else {
+                if (SAVE_ID.equals(id)) {
+                    askSave();
+                    root.post(GlassPage.this::refreshPresets); // the card row selects the tapped card after this callback
+                } else {
                     PresetStore.apply(a, find(all, id));
                     a.ui().resyncSliders(root);
                 }
@@ -152,15 +154,9 @@ final class GlassPage implements SettingsNav.Page {
     }
 
     private void askSave() {
-        nameDialog("Save preset", "", name -> {
-            if (PresetStore.exists(a, name)) {
-                new android.app.AlertDialog.Builder(a)
-                        .setTitle("Replace \u201c" + name + "\u201d?")
-                        .setMessage("A preset with this name already exists.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Replace", (d, w) -> { PresetStore.save(a, name); refreshPresets(); })
-                        .show();
-            } else {
+        nameDialog("Save preset", "Save", "", name -> {
+            if (PresetStore.exists(a, name)) confirmReplace(name, () -> PresetStore.save(a, name));
+            else {
                 PresetStore.save(a, name);
                 refreshPresets();
             }
@@ -171,14 +167,28 @@ final class GlassPage implements SettingsNav.Page {
         new android.app.AlertDialog.Builder(a)
                 .setTitle(name)
                 .setItems(new String[]{"Rename", "Delete"}, (d, which) -> {
-                    if (which == 0) nameDialog("Rename preset", name, n -> { PresetStore.rename(a, name, n); refreshPresets(); });
+                    if (which == 0) nameDialog("Rename preset", "Rename", name, n -> {
+                        if (!n.equalsIgnoreCase(name) && PresetStore.exists(a, n)) confirmReplace(n, () -> PresetStore.rename(a, name, n));
+                        else { PresetStore.rename(a, name, n); refreshPresets(); }
+                    });
                     else { PresetStore.delete(a, name); refreshPresets(); }
                 })
                 .show();
     }
 
+    /** Asks before a save or rename overwrites the saved preset called {@code name}. */
+    private void confirmReplace(String name, Runnable replace) {
+        new android.app.AlertDialog.Builder(a)
+                .setTitle("Replace \u201c" + name + "\u201d?")
+                .setMessage("A preset with this name already exists.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Replace", (d, w) -> replace.run())
+                .setOnDismissListener(d -> refreshPresets())
+                .show();
+    }
+
     /** Asks for a preset name; calls back only with a valid one (GlassPresets.validateName). */
-    private void nameDialog(String title, String start, java.util.function.Consumer<String> onName) {
+    private void nameDialog(String title, String positive, String start, java.util.function.Consumer<String> onName) {
         android.widget.EditText in = new android.widget.EditText(a);
         in.setSingleLine(true);
         in.setText(start);
@@ -187,14 +197,15 @@ final class GlassPage implements SettingsNav.Page {
                 .setTitle(title)
                 .setView(in)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", null)
+                .setPositiveButton(positive, null)
                 .create();
         dlg.setOnShowListener(x -> dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String n = GlassPresets.validateName(in.getText().toString());
-            if (n == null) { in.setError("1\u201324 characters, not a built-in preset's name"); return; }
+            if (n == null) { in.setError("1\u2013" + GlassPresets.MAX_NAME + " characters, not a built-in preset's name"); return; }
             dlg.dismiss();
             onName.accept(n);
         }));
+        dlg.setOnDismissListener(x -> refreshPresets());
         dlg.show();
     }
 
