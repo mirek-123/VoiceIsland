@@ -157,11 +157,12 @@ public final class SiriAccessibilityService extends AccessibilityService
             boolean geometry = Prefs.SIZE_PERCENT.equals(key) || Prefs.OFFSET_DP.equals(key) || Prefs.SHAPE.equals(key);
             if (geometry) layoutIsland();
             if (geometry || Prefs.GLASS_MODE.equals(key)
-                    || (Prefs.GLASS_FROST.equals(key) && captureScale() != runningCaptureScale)) {
+                    || ((Prefs.GLASS_FROST.equals(key) || Prefs.GLASS_KIND.equals(key)) && captureScale() != runningCaptureScale)) {
                 applyGlass();
             }
             island.applyLook(this);
-            // The switch and Reduce Motion (folded into tiltLight) both decide whether the sensor listens.
+            // The sensor runs only if the switch is on and Remove animations (system Reduce Motion) is off. That is
+            // re-checked on every setting change here and when the island opens, not live when the system setting flips.
             if (Prefs.tiltLight(this)) tilt.start(); else tilt.stop();
         }
         refresh();
@@ -504,6 +505,8 @@ public final class SiriAccessibilityService extends AccessibilityService
 
     /** Capture resolution for the current Clear ↔ Frosted value. */
     private float captureScale() {
+        // iOS 27's lens is clear at its centre and needs the full resolution whatever Clear ↔ Frosted says (it is hidden there).
+        if (Prefs.glassIos27(this)) return CAPTURE_SCALE_SHARP;
         return Prefs.frost(this) < SHARP_FROST_BELOW ? CAPTURE_SCALE_SHARP : CAPTURE_SCALE_FROSTED;
     }
 

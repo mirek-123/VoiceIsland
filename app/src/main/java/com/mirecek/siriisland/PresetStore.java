@@ -27,13 +27,19 @@ final class PresetStore {
         return GlassPresets.parse(Prefs.get(c).getString(Prefs.GLASS_PRESETS_USER, null));
     }
 
+    /** The saved presets exactly as stored (JSON), for callers that cache by it. */
+    static String savedJson(Context c) {
+        return Prefs.get(c).getString(Prefs.GLASS_PRESETS_USER, null);
+    }
+
     /** Writes all values in one commit, so the island and preview redraw once. */
     static void apply(Context c, GlassPresets.Preset preset) {
         SharedPreferences.Editor e = Prefs.get(c).edit();
+        int[] values = preset.values();
         for (int i = 0; i < GlassPresets.KEYS.length; i++) {
             String key = GlassPresets.KEYS[i];
-            if (GlassPresets.isBoolean(key)) e.putBoolean(key, preset.values[i] != 0);
-            else e.putInt(key, preset.values[i]);
+            if (GlassPresets.isBoolean(key)) e.putBoolean(key, values[i] != 0);
+            else e.putInt(key, values[i]);
         }
         e.commit();
     }
@@ -56,7 +62,7 @@ final class PresetStore {
         int clash = indexOf(list, newName);
         if (clash >= 0 && clash != i) list.remove(clash);
         i = indexOf(list, oldName);
-        list.set(i, new GlassPresets.Preset(newName, false, list.get(i).values));
+        list.set(i, new GlassPresets.Preset(newName, false, list.get(i).values()));
         store(c, list);
     }
 

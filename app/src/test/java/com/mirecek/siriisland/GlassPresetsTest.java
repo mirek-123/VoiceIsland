@@ -22,7 +22,7 @@ public class GlassPresetsTest {
     @Test
     public void everyBuiltInMatchesItself() {
         for (GlassPresets.Preset p : GlassPresets.BUILT_IN) {
-            assertSame(p.name, p, GlassPresets.match(p.values.clone(), NONE));
+            assertSame(p.name, p, GlassPresets.match(p.values(), NONE));
         }
     }
 
@@ -54,15 +54,15 @@ public class GlassPresetsTest {
         List<GlassPresets.Preset> out = GlassPresets.parse(GlassPresets.serialize(in));
         assertEquals(1, out.size());
         assertEquals("Blue ice", out.get(0).name);
-        for (int i = 0; i < v.length; i++) assertEquals(GlassPresets.KEYS[i], v[i], out.get(0).values[i]);
+        for (int i = 0; i < v.length; i++) assertEquals(GlassPresets.KEYS[i], v[i], out.get(0).values()[i]);
     }
 
     @Test
     public void missingKeyUsesDefault() {
         String json = "[{\"name\":\"Old\",\"values\":{\"" + GlassPresets.KEYS[0] + "\":30}}]";
         GlassPresets.Preset p = GlassPresets.parse(json).get(0);
-        assertEquals(30, p.values[0]);
-        for (int i = 1; i < p.values.length; i++) assertEquals(GlassPresets.DEFAULTS[i], p.values[i]);
+        assertEquals(30, p.values()[0]);
+        for (int i = 1; i < p.values().length; i++) assertEquals(GlassPresets.DEFAULTS[i], p.values()[i]);
     }
 
     @Test
@@ -70,6 +70,16 @@ public class GlassPresetsTest {
         assertTrue(GlassPresets.parse("{not json").isEmpty());
         assertTrue(GlassPresets.parse(null).isEmpty());
         assertTrue(GlassPresets.parse("").isEmpty());
+    }
+
+    @Test
+    public void badEntriesAreSkippedNotTheWholeList() {
+        String good = "{\"name\":\"Good\",\"values\":{\"" + GlassPresets.KEYS[0] + "\":42}}";
+        String json = "[{\"values\":{}}," + good + ",\"oops\",{\"name\":\"Default\"},{\"name\":\"good\"}]";
+        List<GlassPresets.Preset> out = GlassPresets.parse(json);
+        assertEquals(1, out.size());
+        assertEquals("Good", out.get(0).name);
+        assertEquals(42, out.get(0).values()[0]);
     }
 
     @Test
@@ -90,7 +100,7 @@ public class GlassPresetsTest {
         off[depth] = 0;
         List<GlassPresets.Preset> saved = GlassPresets.parse(GlassPresets.serialize(
                 List.of(new GlassPresets.Preset("Flat", false, off))));
-        assertEquals(0, saved.get(0).values[depth]);
+        assertEquals(0, saved.get(0).values()[depth]);
         assertEquals("Flat", GlassPresets.match(off.clone(), saved).name);
         // The same look with the depth effect on is Default, not "Flat".
         assertEquals("Default", GlassPresets.match(GlassPresets.DEFAULTS.clone(), saved).name);

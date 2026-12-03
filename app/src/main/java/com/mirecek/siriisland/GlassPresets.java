@@ -45,13 +45,16 @@ final class GlassPresets {
     static final class Preset {
         final String name;
         final boolean builtIn;
-        final int[] values;
+        private final int[] values;
 
         Preset(String name, boolean builtIn, int[] values) {
             this.name = name;
             this.builtIn = builtIn;
-            this.values = values;
+            this.values = values.clone();
         }
+
+        /** A copy of the values, in KEYS order. */
+        int[] values() { return values.clone(); }
     }
 
     /**
@@ -96,23 +99,34 @@ final class GlassPresets {
         return n;
     }
 
-    /** Saved presets from JSON; malformed or empty input gives an empty list. Missing keys use defaults. */
+    /**
+     * Saved presets from JSON; malformed or empty input gives an empty list. A malformed entry, one
+     * with an invalid name or a duplicate name (any case) is skipped; the rest still load. Missing keys use defaults.
+     */
     static List<Preset> parse(String json) {
         List<Preset> out = new ArrayList<>();
         if (json == null || json.isEmpty()) return out;
+        JSONArray arr;
         try {
-            JSONArray arr = new JSONArray(json);
-            for (int i = 0; i < arr.length(); i++) {
+            arr = new JSONArray(json);
+        } catch (JSONException e) {
+            return out;
+        }
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < arr.length(); i++) {
+            try {
                 JSONObject o = arr.getJSONObject(i);
+                String name = validateName(o.getString("name"));
+                if (name == null || !seen.add(name.toLowerCase(Locale.ROOT))) continue;
                 JSONObject vals = o.optJSONObject("values");
                 int[] v = DEFAULTS.clone();
                 for (int k = 0; k < KEYS.length; k++) {
                     if (vals != null && vals.has(KEYS[k])) v[k] = vals.getInt(KEYS[k]);
                 }
-                out.add(new Preset(o.getString("name"), false, v));
+                out.add(new Preset(name, false, v));
+            } catch (JSONException e) {
+                // this entry only
             }
-        } catch (JSONException e) {
-            return new ArrayList<>();
         }
         return out;
     }

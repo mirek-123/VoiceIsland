@@ -191,7 +191,7 @@ public final class MainActivity extends Activity {
         startActivityForResult(i, REQ_SOUND);
     }
 
-    /** Asks first, then clears every saved setting (old keys too) and reloads the screen. */
+    /** Asks first, then clears every saved setting (old keys too) except the saved glass presets, and reloads the screen. */
     void confirmReset() {
         new AlertDialog.Builder(this)
                 .setTitle("Reset to defaults?")

@@ -302,7 +302,7 @@ final class IslandView extends View {
         g3dReflect = Prefs.pct(c, Prefs.G3D_REFLECTION, 100);
         cpdfHeight = Prefs.pct(c, Prefs.CPDF_HEIGHT, 100);
         cpdfDepth = Prefs.get(c).getBoolean(Prefs.CPDF_DEPTH, true) ? ClearPdfGlass.DEPTH_EFFECT : 0f;
-        cpdfWidth = Prefs.pct(c, Prefs.CPDF_WIDTH, 100);
+        cpdfWidth = Prefs.glassClearPdf(c) ? Prefs.pct(c, Prefs.CPDF_WIDTH, 100) : 1f;
         if (!Prefs.tiltLight(c)) lightRot = 0f;
         stretchReact = Prefs.stretchReact(c);
         glow = Prefs.glow(c);
@@ -389,7 +389,7 @@ final class IslandView extends View {
     /** The preview's backdrop blurred like Android's blur, clipped to the island. */
     private void drawBlurredBackdrop(Canvas canvas) {
         recordBackdrop();
-        float blur = (SYSTEM_BLUR_MIN_DP + (SYSTEM_BLUR_MAX_DP - SYSTEM_BLUR_MIN_DP) * frost) * dp;
+        float blur = overBlurDp() * dp;
         glassNode.setRenderEffect(frostBlur.get(blur));
         canvas.save();
         canvas.clipPath(path);
@@ -419,7 +419,7 @@ final class IslandView extends View {
 
     /** The blur drawable for this frame: the island's capsule, fading in with it. */
     private void drawSystemBlur(Canvas canvas, float left, float top, float w, float h) {
-        int radius = Math.round((SYSTEM_BLUR_MIN_DP + (SYSTEM_BLUR_MAX_DP - SYSTEM_BLUR_MIN_DP) * frost) * dp);
+        int radius = Math.round(overBlurDp() * dp);
         if (radius != systemBlurRadius) {
             systemBlurRadius = radius;
             systemBlurFailed |= !WindowInternals.setBlurRadius(systemBlur, radius);
@@ -1157,10 +1157,17 @@ final class IslandView extends View {
             canvas.drawRenderNode(glassNode);
             canvas.restore();
         }
-        bodyColor(bodyRgbF);
-        int bodyRgb = Color.rgb(Math.round(255 * bodyRgbF[0]), Math.round(255 * bodyRgbF[1]), Math.round(255 * bodyRgbF[2]));
-        cpBodyPaint.setColor(bodyRgb);
-        cpBodyPaint.setAlpha(Math.round(255 * (live || overBlur ? cpBody : 1f)));
+        if (overBlur && ios27) {
+            // iOS 27 over a blur: Clear <-> Tinted and Glass tint set the milk, like the live shader.
+            ios27Milk(bodyRgbF);
+            cpBodyPaint.setColor(Color.rgb(Math.round(255 * bodyRgbF[0]), Math.round(255 * bodyRgbF[1]), Math.round(255 * bodyRgbF[2])));
+            float tintExtra = Math.max(0f, body - GlassProfile.BODY_CLEAR) / (1f - GlassProfile.BODY_CLEAR);
+            cpBodyPaint.setAlpha(Math.round(255 * clamp(ios27Tinted * 0.92f + tintExtra, 0f, 1f)));
+        } else {
+            bodyColor(bodyRgbF);
+            cpBodyPaint.setColor(Color.rgb(Math.round(255 * bodyRgbF[0]), Math.round(255 * bodyRgbF[1]), Math.round(255 * bodyRgbF[2])));
+            cpBodyPaint.setAlpha(Math.round(255 * (live || overBlur ? cpBody : 1f)));
+        }
         canvas.drawPath(path, cpBodyPaint);
 
         configure(lightOnly, -left, -top, w, h, false);
@@ -1255,6 +1262,20 @@ final class IslandView extends View {
             float lit = lerp(1f, tintColor[i], a * 0.6f);
             out[i] = lerp(dark, lit, light);
         }
+    }
+
+    /** iOS 27's milk (Ios27GlassShader): white in light mode, near-black in dark mode, tinted by the tint colour. */
+    private void ios27Milk(float[] out) {
+        float a = tintColor[3] * tintK * lerp(1f, 0.6f, light);
+        for (int i = 0; i < 3; i++) {
+            out[i] = lerp(lerp(0.06f, 0.96f, light), lerp(tintColor[i] * 0.45f, tintColor[i], light), a);
+        }
+    }
+
+    /** Blur radius of the glass over Android's blur: Clear <-> Frosted, or iOS 27's own light diffusion. */
+    private float overBlurDp() {
+        return ios27 ? GlassProfile.ios27BlurDp(progress, ios27ForcedFrost)
+                : SYSTEM_BLUR_MIN_DP + (SYSTEM_BLUR_MAX_DP - SYSTEM_BLUR_MIN_DP) * frost;
     }
 
     private float bodyLuminance() {

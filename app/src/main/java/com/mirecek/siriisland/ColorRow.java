@@ -35,6 +35,8 @@ final class ColorRow {
     private final SeekBar hue, bright;
     private final View[] swatchViews = new View[SWATCHES.length + 1];
     private final Drawable[] plain = new Drawable[SWATCHES.length + 1];
+    /** A Custom slider is being dragged: the saved colour is lossy, so it must not move the sliders. */
+    private boolean dragging;
     private final Drawable[] ringed = new Drawable[SWATCHES.length + 1];
 
     ColorRow(Ui ui, String label, String key) {
@@ -112,10 +114,10 @@ final class ColorRow {
 
     View view() { return root; }
 
-    /** Re-reads the pref (after a preset or reset): updates the row, the swatches and the Custom sliders. */
+    /** Re-reads the pref (after a preset, reset or a drag step): updates the row and swatches, and the Custom sliders unless one is being dragged. */
     void refresh() {
         showValue();
-        syncSliders();
+        if (!dragging) syncSliders();
     }
 
     /** Row label, dot and swatch selection from the stored colour; leaves the sliders alone. */
@@ -149,7 +151,8 @@ final class ColorRow {
         if (c == 0) return;
         float[] hsv = new float[3];
         Color.colorToHSV(c, hsv);
-        hue.setProgress(Math.round(hsv[0]));
+        // Below ~15 % brightness the 8-bit channels can't tell the hue any more: keep the slider's own.
+        if (hsv[2] >= 0.15f) hue.setProgress(Math.round(hsv[0]));
         bright.setProgress(Math.round(hsv[2] * 100));
     }
 
@@ -169,8 +172,8 @@ final class ColorRow {
                 Prefs.get(ui.c).edit().putInt(key, color).apply();
                 showValue();
             }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
+            @Override public void onStartTrackingTouch(SeekBar s) { dragging = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) { dragging = false; }
         });
         parent.addView(bar, new LinearLayout.LayoutParams(Ui.MATCH, ui.px(48)));
         return bar;

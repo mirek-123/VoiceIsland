@@ -24,6 +24,9 @@ final class GlassPage implements SettingsNav.Page {
     private final TextView presetsLabel;
     private Ui.Choice presets;
     private String presetSig = "";
+    /** The saved-presets JSON last parsed, and its parse: slider steps must not re-parse it. */
+    private String savedJson;
+    private List<GlassPresets.Preset> savedCache = new ArrayList<>();
     private final ColorRow tintColor, rimColor;
     private final View frostRow, tintedRow;
     private final LinearLayout typeOptions;
@@ -127,11 +130,16 @@ final class GlassPage implements SettingsNav.Page {
 
     /** Rebuilds the preset cards when the saved presets or the wallpaper changed; otherwise only re-selects. */
     private void refreshPresets() {
-        List<GlassPresets.Preset> saved = PresetStore.saved(a);
+        String json = PresetStore.savedJson(a);
+        if (!java.util.Objects.equals(json, savedJson)) {
+            savedJson = json;
+            savedCache = GlassPresets.parse(json);
+        }
+        List<GlassPresets.Preset> saved = savedCache;
         android.graphics.Bitmap wall = a.header().wallpaper();
         android.graphics.Bitmap art = a.header().artWallpaper();
         // The cards depend on the saved presets, the wallpaper and what the island looks like around the glass.
-        String sig = GlassPresets.serialize(saved) + "|" + (wall == null ? 0 : wall.getGenerationId())
+        String sig = savedJson + "|" + (wall == null ? 0 : wall.getGenerationId())
                 + "|" + Prefs.theme(a).id + "|" + Prefs.orb(a) + "|" + Prefs.night(a);
         GlassPresets.Preset now = GlassPresets.match(PresetStore.current(a), saved);
         if (!sig.equals(presetSig)) {
@@ -149,7 +157,7 @@ final class GlassPage implements SettingsNav.Page {
                 ImageView iv = new ImageView(a);
                 iv.setScaleType(SAVE_ID.equals(id) ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP);
                 if (SAVE_ID.equals(id)) iv.setImageResource(R.drawable.ic_add);
-                else iv.setImageBitmap(PresetArt.render(a, art, find(all, id).values, aw, ah));
+                else iv.setImageBitmap(PresetArt.render(a, art, find(all, id).values(), aw, ah));
                 return iv;
             }, id -> {
                 if (SAVE_ID.equals(id)) {
@@ -275,14 +283,17 @@ final class GlassPage implements SettingsNav.Page {
         String m = Prefs.glassMode(a);
         boolean androidBlur = a.getSystemService(android.view.WindowManager.class).isCrossWindowBlurEnabled();
         if (Prefs.MODE_OFF.equals(m)) s = "Glass is off: the island shows its own body.";
-        else if (Prefs.highContrastText(a)) s = "Frosted is forced while High contrast text is on.";
+        else if (Prefs.highContrastText(a)) s = isIos27 ? "A strong blur is forced while High contrast text is on."
+                : "Frosted is forced while High contrast text is on.";
         else if (Prefs.MODE_BLUR.equals(m)) s = androidBlur
-                ? "Android blur: what's behind the island is blurred live; Clear ↔ Frosted sets how much."
+                ? (isIos27 ? "Android blur: what's behind the island is blurred live; Clear ↔ Tinted sets how milky the glass is."
+                        : "Android blur: what's behind the island is blurred live; Clear ↔ Frosted sets how much.")
                 : "Android's blur is off (battery saver?): the island shows its own body until it's back.";
         else if (ShizukuSetup.state() != ShizukuSetup.State.READY) s = androidBlur
                 ? "Shizuku off: Android blur stands in, without the lens bending the wallpaper."
                 : "Shizuku off and Android's blur is off (battery saver?): the island shows its own body.";
-        else s = "Clear shows the wallpaper bent through the island; Frosted blurs it.";
+        else s = isIos27 ? "Clear ↔ Tinted sets how milky the glass is; the lens bends the wallpaper at its edge."
+                : "Clear shows the wallpaper bent through the island; Frosted blurs it.";
         note.setText(s);
     }
 }
