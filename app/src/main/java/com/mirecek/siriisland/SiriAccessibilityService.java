@@ -161,7 +161,7 @@ public final class SiriAccessibilityService extends AccessibilityService
                 applyGlass();
             }
             island.applyLook(this);
-            // The sensor runs only if the switch is on and Remove animations (system Reduce Motion) is off. That is
+            // The sensor runs only if Light follows tilt is above 0 and Remove animations (system Reduce Motion) is off. That is
             // re-checked on every setting change here and when the island opens, not live when the system setting flips.
             if (Prefs.tiltLight(this)) tilt.start(); else tilt.stop();
         }

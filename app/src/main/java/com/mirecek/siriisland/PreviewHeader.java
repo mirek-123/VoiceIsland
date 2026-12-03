@@ -78,7 +78,7 @@ final class PreviewHeader extends FrameLayout {
         syncTilt();
     }
 
-    /** The tilt sensor runs only while the switch is on and the preview is on screen. */
+    /** The tilt sensor runs only while Light follows tilt is above 0 and the preview is on screen. */
     private void syncTilt() {
         if (resumed && isAttachedToWindow() && Prefs.tiltLight(getContext())) tilt.start();
         else tilt.stop();

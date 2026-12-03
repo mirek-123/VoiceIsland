@@ -80,8 +80,10 @@ final class Prefs {
     /** Island glass colours, ARGB; 0 = Auto (today's colours). */
     static final String GLASS_TINT_COLOR = "glass_tint_color";
     static final String GLASS_RIM_COLOR = "glass_rim_color";
-    /** The rim light follows the phone's tilt. */
-    static final String GLASS_TILT_LIGHT = "glass_tilt_light";
+    /** Light follows tilt strength, percent: 0 = off, 100 = a ±30° tilt turns the light ±60°, 200 = twice that. */
+    static final String GLASS_TILT_STRENGTH = "glass_tilt_strength";
+    /** The on/off switch before the strength slider; read only when no strength is stored yet (on = 100 %). */
+    private static final String OLD_TILT_LIGHT = "glass_tilt_light";
     /** Strands lens options (percent; curve 50 = today). */
     static final String STRANDS_CURVE = "strands_curve";
     static final String STRANDS_FILL = "strands_fill";
@@ -226,7 +228,13 @@ final class Prefs {
     static boolean glassTab(Context c) { return GLASS_TAB.equals(glassKind(c)); }
 
     /** Off under Reduce Motion: the light stays put. */
-    static boolean tiltLight(Context c) { return get(c).getBoolean(GLASS_TILT_LIGHT, false) && !reduceMotion(c); }
+    static boolean tiltLight(Context c) { return tiltStrengthPct(c) > 0 && !reduceMotion(c); }
+
+    static int tiltStrengthPct(Context c) {
+        SharedPreferences p = get(c);
+        if (p.contains(GLASS_TILT_STRENGTH)) return p.getInt(GLASS_TILT_STRENGTH, 0);
+        return p.getBoolean(OLD_TILT_LIGHT, false) ? 100 : 0;
+    }
 
     static String glassKind(Context c) { return get(c).getString(GLASS_KIND, GLASS_STRANDS); }
 
