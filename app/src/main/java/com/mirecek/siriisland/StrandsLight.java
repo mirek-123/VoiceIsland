@@ -30,7 +30,8 @@ final class StrandsLight {
         "uniform float uRim;",
         "uniform float uStrands;",     // 1 Strands light, 0 a WaveStyles style
         "uniform float uDispersion;",
-        "uniform float4 uTintColor;",  // glass body colour (a 0 = Auto: today's)
+        "uniform float4 uTintColor;",  // glass tint colour (a 0 = Auto: today's)
+        "uniform float uTintK;",       // how strongly it tints: 0.25 + 0.6 x Glass tint / 90 %
         "uniform float4 uRimColor;",   // rim light colour (a 0 = Auto)
         "uniform float uLightRot;",    // light direction rotation, rad (0 = today; tilt light)
         "uniform float uFill;",        // strand colour filling the body, 1 = today (Strands lens option)
@@ -277,7 +278,8 @@ final class StrandsLight {
         "    float3 rimCol = mix(mix(float3(0.651), float3(0.859), uLight), uRimColor.rgb, uRimColor.a);",
         "    float3 specCol = mix(float3(1.0), uRimColor.rgb, uRimColor.a);",
         "    float cover = mix(1.0, uBody, uHasBackdrop);",
-        "    float3 darkBase = mix(bg, mix(float3(0.04), uTintColor.rgb, uTintColor.a), cover);",
+        // The tint colour tints the glass, it never replaces it: smoky coloured glass on the dark orb.
+        "    float3 darkBase = mix(bg, mix(float3(0.04), uTintColor.rgb * 0.45, uTintColor.a * uTintK), cover);",
         // The rim catches light where the jelly is pulled (uLean points along the pull).
         "    float2 ld = uLean / max(length(uLean), 1e-4);",
         "    float pull = uStretch * pow(max(0.0, dot(d0, ld)), 4.0);",
@@ -287,7 +289,7 @@ final class StrandsLight {
         "    float3 body = mix(float3(0.885, 0.893, 0.915), float3(0.972, 0.975, 0.983), 0.5 + 0.5 * lz);",
         "    float fres = smoothstep(0.8, 1.0, r);",
         "    body = mix(body, float3(0.82, 0.83, 0.86), fres * fres * 0.5);",
-        "    body = mix(body, uTintColor.rgb, uTintColor.a * 0.85);",
+        "    body = mix(body, uTintColor.rgb, uTintColor.a * uTintK * 0.6);",
         "    float3 lit = lightInk(L, halo, mix(bg, body, cover));",
         "    float sq = (r - 0.955) / 0.03;",
         "    float spec = exp(-sq * sq) * pow(max(0.0, dot(d, float2(-0.55, 0.83))), 3.0);",

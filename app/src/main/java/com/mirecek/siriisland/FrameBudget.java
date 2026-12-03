@@ -1,12 +1,13 @@
 package com.mirecek.siriisland;
 
 /**
- * Decides when the 3D glass is too slow (spec §1.2): after a warm-up, two consecutive frame
- * intervals over 20 ms trip it, and it stays tripped until {@link #reset()}.
+ * Decides when the 3D glass is too slow (spec §1.2): after a warm-up, {@link #STRIKES} consecutive
+ * frame intervals over 20 ms (a sustained drop to ~30 fps, not the odd hitch of a busy phone) trip
+ * it, and it stays tripped until {@link #reset()}.
  */
 final class FrameBudget {
     static final long SLOW_NS = 20_000_000L;
-    static final int STRIKES = 2;
+    static final int STRIKES = 8;
     /** Frames ignored first: they include compiling the 3D shader. */
     static final int WARMUP_FRAMES = 30;
 

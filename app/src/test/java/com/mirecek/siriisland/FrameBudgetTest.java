@@ -29,20 +29,21 @@ public class FrameBudgetTest {
     }
 
     @Test
-    public void oneSlowFrameIsNotEnough() {
+    public void aFewSlowFramesAreNotEnough() {
         FrameBudget b = new FrameBudget();
         long t = warm(b);
-        assertFalse(b.frame(t += 25 * MS));
-        assertFalse(b.frame(t += 16 * MS));
-        assertFalse(b.frame(t += 25 * MS));
+        for (int round = 0; round < 3; round++) {
+            for (int i = 0; i < FrameBudget.STRIKES - 1; i++) assertFalse(b.frame(t += 25 * MS));
+            assertFalse(b.frame(t += 16 * MS)); // one good frame starts the count again
+        }
         assertFalse(b.tripped());
     }
 
     @Test
-    public void twoConsecutiveSlowFramesTripAndItStaysTrippedUntilReset() {
+    public void sustainedSlowFramesTripAndItStaysTrippedUntilReset() {
         FrameBudget b = new FrameBudget();
         long t = warm(b);
-        assertFalse(b.frame(t += 25 * MS));
+        for (int i = 0; i < FrameBudget.STRIKES - 1; i++) assertFalse(b.frame(t += 25 * MS));
         assertTrue(b.frame(t += 25 * MS));
         assertTrue(b.frame(t += 16 * MS));
         assertTrue(b.tripped());

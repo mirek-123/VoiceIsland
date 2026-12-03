@@ -144,7 +144,7 @@ final class IslandView extends View {
     /** iOS 27 glass (Ios27GlassShader); {@link #ios27Look} is false while the frame budget has fallen back. */
     private boolean ios27;
     private boolean ios27Look;
-    private float ios27Tinted = 0.3f;
+    private float ios27Tinted = GlassPresets.IOS27_TINTED_DEFAULT / 100f;
     private RuntimeShader ios27Effect, ios27Solid;
     private RenderEffect ios27Saturate, ios27Diffuse;
     private float ios27DiffuseRadius = -1f;
@@ -162,6 +162,8 @@ final class IslandView extends View {
     private boolean reduceMotion;
     private float frost;
     private float body = GlassProfile.BODY_CLEAR;
+    /** How strongly the tint colour tints the glass (GlassProfile.tintK of Glass tint). */
+    private float tintK = GlassProfile.tintK(0f);
     /** Eased value the shader and patch see. */
     private float light;
     /** Light crossfade: restarts from the current value on each target change, eased the same way both directions. */
@@ -307,10 +309,11 @@ final class IslandView extends View {
         thinkingAnim = Prefs.thinkingAnimation(c);
         frost = Prefs.frost(c);
         body = GlassProfile.bodyAlpha(Prefs.tint(c));
+        tintK = GlassProfile.tintK(Prefs.tint(c));
         glass3d = Prefs.glass3d(c);
         clearPdf = Prefs.glassClearPdf(c);
         ios27 = Prefs.glassIos27(c);
-        ios27Tinted = Prefs.pct(c, Prefs.IOS27_TINTED, 30);
+        ios27Tinted = Prefs.pct(c, Prefs.IOS27_TINTED, GlassPresets.IOS27_TINTED_DEFAULT);
         ios27ForcedFrost = Prefs.highContrastText(c);
         cpBody = ClearPdfGlass.bodyAlpha(Prefs.tint(c));
         bounce = Prefs.bounce(c);
@@ -1010,6 +1013,7 @@ final class IslandView extends View {
         s.setFloatUniform("uRim", rim * (1f + 0.6f * stretch));
         s.setFloatUniform("uDispersion", dispersion * (1f + 1.5f * stretch));
         s.setFloatUniform("uTintColor", tintColor);
+        s.setFloatUniform("uTintK", tintK);
         s.setFloatUniform("uRimColor", rimColor);
         s.setFloatUniform("uLightRot", lightRot);
         s.setFloatUniform("uFill", strandsFill);
@@ -1055,8 +1059,10 @@ final class IslandView extends View {
                     Shader.TileMode.CLAMP);
             cameraPaint.setShader(cameraShader);
         }
-        float radius = holeD * lerp(CAMERA_PATCH_SCALE, CAMERA_PATCH_SCALE_LIGHT, light);
-        cameraPaint.setAlpha(Math.round(255 * lerp(1f, CAMERA_PATCH_ALPHA_LIGHT, light)));
+        // The light-orb patch (small, darkens only the lens) goes on any glass whose body is light.
+        float patchLight = smoothstep(0.35f, 0.6f, bodyLuminance());
+        float radius = holeD * lerp(CAMERA_PATCH_SCALE, CAMERA_PATCH_SCALE_LIGHT, patchLight);
+        cameraPaint.setAlpha(Math.round(255 * lerp(1f, CAMERA_PATCH_ALPHA_LIGHT, patchLight)));
         cameraMatrix.setScale(radius, radius);
         cameraMatrix.postTranslate(holeCx, holeCy);
         cameraShader.setLocalMatrix(cameraMatrix);
@@ -1151,10 +1157,8 @@ final class IslandView extends View {
             canvas.drawRenderNode(glassNode);
             canvas.restore();
         }
-        int shade = Math.round(255 * light);
-        int bodyRgb = tintColor[3] > 0f
-                ? Color.rgb(Math.round(255 * tintColor[0]), Math.round(255 * tintColor[1]), Math.round(255 * tintColor[2]))
-                : Color.rgb(shade, shade, shade);
+        bodyColor(bodyRgbF);
+        int bodyRgb = Color.rgb(Math.round(255 * bodyRgbF[0]), Math.round(255 * bodyRgbF[1]), Math.round(255 * bodyRgbF[2]));
         cpBodyPaint.setColor(bodyRgb);
         cpBodyPaint.setAlpha(Math.round(255 * (live || overBlur ? cpBody : 1f)));
         canvas.drawPath(path, cpBodyPaint);
@@ -1236,6 +1240,31 @@ final class IslandView extends View {
         canvas.clipRect(left - padBelow, top + h * 0.5f, left + w + padBelow, top + h + shift + padBelow);
         canvas.drawRenderNode(bloomBelowNode);
         canvas.restore();
+    }
+
+    private final float[] bodyRgbF = new float[3];
+
+    /**
+     * The colour of the glass body (the dark orb's near-black, the light orb's white) tinted by the tint
+     * colour: it tints, it never replaces. Same blend as StrandsLight.orbShade.
+     */
+    private void bodyColor(float[] out) {
+        float a = tintColor[3] * tintK;
+        for (int i = 0; i < 3; i++) {
+            float dark = lerp(0.04f, tintColor[i] * 0.45f, a);
+            float lit = lerp(1f, tintColor[i], a * 0.6f);
+            out[i] = lerp(dark, lit, light);
+        }
+    }
+
+    private float bodyLuminance() {
+        bodyColor(bodyRgbF);
+        return 0.2126f * bodyRgbF[0] + 0.7152f * bodyRgbF[1] + 0.0722f * bodyRgbF[2];
+    }
+
+    private static float smoothstep(float a, float b, float x) {
+        float t = clamp((x - a) / (b - a), 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }

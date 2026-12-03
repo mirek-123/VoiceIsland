@@ -19,8 +19,8 @@ final class GlassProfile {
     static final float IOS27_SATURATION = 1.2f;
     /** Dark outline just outside the glass (iOS 27's darkened edge): width dp, alpha dark/light mode. */
     static final float IOS27_EDGE_DP = 1f;
-    static final float IOS27_EDGE_ALPHA_DARK = 0.18f;
-    static final float IOS27_EDGE_ALPHA_LIGHT = 0.25f;
+    static final float IOS27_EDGE_ALPHA_DARK = 0.3f;
+    static final float IOS27_EDGE_ALPHA_LIGHT = 0.35f;
     /** Lens depth at the closed pill (0) and at the open bubble (1): thicker when larger. */
     static final float IOS27_DEPTH_SMALL = 0.55f;
     static final float IOS27_DEPTH_LARGE = 1f;
@@ -54,6 +54,11 @@ final class GlassProfile {
     /** Body opacity over the wallpaper for a Glass tint of {@code tint} (0..0.9). */
     static float bodyAlpha(float tint) {
         return BODY_CLEAR + (BODY_MAX - BODY_CLEAR) * clamp01(tint / TINT_MAX);
+    }
+
+    /** How strongly the tint colour tints the glass for a Glass tint of {@code tint} (0..0.9): a light cast even at 0. */
+    static float tintK(float tint) {
+        return 0.25f + 0.6f * clamp01(tint / TINT_MAX);
     }
 
     static float blurDp(float frost) { return FROSTED_BLUR_DP * clamp01(frost); }
