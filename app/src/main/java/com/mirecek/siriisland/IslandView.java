@@ -329,6 +329,30 @@ final class IslandView extends View {
         invalidate();
     }
 
+    /**
+     * Android blur mode in the settings preview: the preview's wallpaper is a backdrop drawn in the
+     * app's own window, which Android's blur can't see, so the same blur is drawn from it instead,
+     * without the lens.
+     */
+    private boolean blurOnly;
+
+    void setBlurOnly(boolean on) {
+        blurOnly = on;
+        invalidate();
+    }
+
+    /** The preview's backdrop blurred like Android's blur, clipped to the island. */
+    private void drawBlurredBackdrop(Canvas canvas) {
+        recordBackdrop();
+        float blur = (SYSTEM_BLUR_MIN_DP + (SYSTEM_BLUR_MAX_DP - SYSTEM_BLUR_MIN_DP) * frost) * dp;
+        glassNode.setRenderEffect(frostBlur.get(blur));
+        canvas.save();
+        canvas.clipPath(path);
+        if (jellyOn) canvas.concat(jellyInverse);
+        canvas.drawRenderNode(glassNode);
+        canvas.restore();
+    }
+
     /** The orb is glass over Android's own blur right now (liquid on, no live backdrop). */
     boolean systemGlass() {
         if (!liquid || !systemBlurAllowed || !crossBlurOn || backdrop != null || systemBlurFailed) return false;
@@ -761,7 +785,8 @@ final class IslandView extends View {
         lastH = h;
         float n = orb ? 2f : 2f + 0.4f * Math.max(0f, Math.min(1f, progress));
         boolean use3d = glass3d && !budget.tripped();
-        boolean overBlur = !live() && systemGlass();
+        boolean previewBlur = blurOnly && live();
+        boolean overBlur = previewBlur || (!live() && systemGlass());
         path.rewind();
         if (orb || use3d || clearPdf || overBlur) {
             // FluidLensShader's and ClearPDF's SDFs are capsules (a circle for the orb), so clip, shadow and bloom match them;
@@ -777,7 +802,8 @@ final class IslandView extends View {
         drawShadow(canvas);
         if (overBlur) {
             // No backdrop to bend: Android blurs what is behind, the glass's tint, light and rim go on top.
-            drawSystemBlur(canvas, left, top, w, h);
+            if (previewBlur) drawBlurredBackdrop(canvas);
+            else drawSystemBlur(canvas, left, top, w, h);
             drawClearPdf(canvas, left, top, w, h, true);
         } else if (clearPdf) {
             drawClearPdf(canvas, left, top, w, h, false);
@@ -960,7 +986,7 @@ final class IslandView extends View {
      */
     private void drawClearPdf(Canvas canvas, float left, float top, float w, float h, boolean overBlur) {
         ensureClearPdf();
-        boolean live = live();
+        boolean live = live() && !overBlur;
         if (live) {
             recordBackdrop();
             cpLens.setFloatUniform("uSize", w, h);

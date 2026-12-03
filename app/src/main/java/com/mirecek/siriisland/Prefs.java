@@ -9,9 +9,16 @@ final class Prefs {
     static final String ENABLED = "enabled";
     static final String SIZE_PERCENT = "size_percent";
     static final String OFFSET_DP = "offset_dp";
-    static final String LIQUID_GLASS = "liquid_glass";
-    /** Without Shizuku, glass over Android's own window blur (no lens bending). */
-    static final String SYSTEM_BLUR = "system_blur";
+    /**
+     * What is behind the island: MODE_LIQUID (the lens bends it; needs Shizuku, Android's blur stands
+     * in until it runs), MODE_BLUR (Android's blur only, no Shizuku) or MODE_OFF (the island's own body).
+     */
+    static final String GLASS_MODE = "glass_mode";
+    static final String MODE_LIQUID = "liquid";
+    static final String MODE_BLUR = "blur";
+    static final String MODE_OFF = "off";
+    /** Before 1.56: the Liquid glass switch, read once to pick the first glass mode. */
+    private static final String OLD_LIQUID_GLASS = "liquid_glass";
     static final String TINT_PERCENT = "tint_percent_v3";
     static final String GLASS_FROST = "glass_frost";
     static final String THEME = "theme";
@@ -105,9 +112,17 @@ final class Prefs {
     static int offsetDp(Context c) { return get(c).getInt(OFFSET_DP, 0); }
 
     
-    /** Glass body (blur + refraction of what is behind) instead of a solid black island. */
-    static boolean liquidGlass(Context c) { return get(c).getBoolean(LIQUID_GLASS, true); }
-    static boolean systemBlur(Context c) { return get(c).getBoolean(SYSTEM_BLUR, true); }
+    static String glassMode(Context c) {
+        String mode = get(c).getString(GLASS_MODE, null);
+        if (mode != null) return mode;
+        return get(c).getBoolean(OLD_LIQUID_GLASS, true) ? MODE_LIQUID : MODE_OFF;
+    }
+
+    /** Any glass (lens or Android's blur) instead of the island's own solid body. */
+    static boolean liquidGlass(Context c) { return !MODE_OFF.equals(glassMode(c)); }
+
+    /** The lens over a captured backdrop (Shizuku), not just Android's blur. */
+    static boolean glassLens(Context c) { return MODE_LIQUID.equals(glassMode(c)); }
     static boolean widgetGlass(Context c) { return get(c).getBoolean(WIDGET_GLASS, true); }
     static boolean widgetLive(Context c) { return get(c).getBoolean(WIDGET_LIVE, false); }
     static int widgetLiveRate(Context c) { return Math.max(1, Math.min(5, get(c).getInt(WIDGET_LIVE_RATE, 3))); }

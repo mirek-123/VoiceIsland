@@ -26,7 +26,7 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 ## Features
 
 - **Strands light:** a port of React Bits Strands, with 16 colour themes and adjustable shape, light and speed.
-- **Liquid glass:** the bubble bends and blurs the wallpaper behind it in real time (needs Shizuku), and stretches like jelly when you pull it. Without Shizuku it is frosted glass over Android's own blur. Three glass kinds (Strands lens, 3D glass, ClearPDF Glass) with sliders for refraction, chromatic aberration, rim, vibrancy, brightness, edge depth and shadow.
+- **Liquid glass:** the bubble bends and blurs the wallpaper behind it in real time (needs Shizuku), and stretches like jelly when you pull it. Without Shizuku it is frosted glass over Android's own blur. Under Glass, **Behind the island** picks Liquid glass, Android blur (blur only, no Shizuku needed) or Off. Three glass kinds (Strands lens, 3D glass, ClearPDF Glass) with sliders for refraction, chromatic aberration, rim, vibrancy, brightness, edge depth and shadow.
 - **Thinking animation:** while the assistant works out an answer, the strands dim and two comets circle the rim.
 - **Assistants:** Xiao Ai, Gemini (its floating panel, not Google Search; tested on MIUI 14 when held on the power button), or any installed app.
 - **Shapes and sound:** iPhone island or iPad/Mac-style orb, and an optional launch sound (four synthesised styles, the Siri chime, or your own file).

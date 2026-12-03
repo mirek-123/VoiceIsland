@@ -75,7 +75,7 @@ public final class SiriAccessibilityService extends AccessibilityService
         triggers = Prefs.triggerApps(this);
         KeepAliveJob.schedule(this);
         // Start the Shizuku shell process now so the glass is ready the moment the assistant opens.
-        if (Prefs.liquidGlass(this)) ShellClient.request(this, null);
+        if (Prefs.glassLens(this)) ShellClient.request(this, null);
     }
 
     @Override
@@ -154,7 +154,7 @@ public final class SiriAccessibilityService extends AccessibilityService
             // (look, light, strands) must not stop the live glass on every step.
             boolean geometry = Prefs.SIZE_PERCENT.equals(key) || Prefs.OFFSET_DP.equals(key) || Prefs.SHAPE.equals(key);
             if (geometry) layoutIsland();
-            if (geometry || Prefs.LIQUID_GLASS.equals(key) || Prefs.SYSTEM_BLUR.equals(key)
+            if (geometry || Prefs.GLASS_MODE.equals(key)
                     || (Prefs.GLASS_FROST.equals(key) && captureScale() != runningCaptureScale)) {
                 applyGlass();
             }
@@ -205,11 +205,14 @@ public final class SiriAccessibilityService extends AccessibilityService
     }
 
     private void updateGlassStatus() {
-        if (!Prefs.liquidGlass(this)) glassStatus = "Live glass off: the orb's own body";
-        else if (island.live()) glassStatus = "Live glass: refracting the wallpaper via Shizuku";
-        else if (island.systemGlass()) glassStatus = "Glass over Android's blur (Shizuku off: no lens bending)";
+        if (!Prefs.liquidGlass(this)) glassStatus = "Glass off: the orb's own body";
+        else if (island.live()) glassStatus = "Liquid glass: refracting the wallpaper via Shizuku";
+        else if (island.systemGlass()) glassStatus = Prefs.glassLens(this)
+                ? "Android blur until Shizuku runs (no lens bending)"
+                : "Android blur";
         else glassStatus = "No live wallpaper"
-                + (captureError != null ? " (capture failed: " + captureError + ")" : " (Shizuku off)")
+                + (!Prefs.glassLens(this) ? " (Android's blur is off)"
+                : captureError != null ? " (capture failed: " + captureError + ")" : " (Shizuku off)")
                 + ": the orb's own body";
     }
 
@@ -454,14 +457,15 @@ public final class SiriAccessibilityService extends AccessibilityService
         }
     }
 
-    /** Applies glass settings and (re)starts the backdrop stream when liquid glass is on. */
+    /** Applies the glass mode and (re)starts the backdrop stream for Liquid glass. */
     private void applyGlass() {
         boolean liquid = Prefs.liquidGlass(this);
         island.setLiquid(liquid);
-        island.setSystemBlur(Prefs.systemBlur(this));
+        // Android's blur: the Android blur mode, and Liquid glass until Shizuku delivers a backdrop.
+        island.setSystemBlur(liquid);
         capture.stop();
         island.clearBackdrop();
-        if (!liquid) return;
+        if (!Prefs.glassLens(this)) return;
 
         IslandView target = island;
         // Start after layout (the window's position and SurfaceControl exist then). The loop itself

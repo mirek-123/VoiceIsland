@@ -12,20 +12,25 @@ final class GlassPage implements SettingsNav.Page {
     private final MainActivity a;
     private final View root;
     private final Ui.Choice kind;
+    private final Ui.Choice mode;
     private final TextView note;
 
     GlassPage(MainActivity a) {
         this.a = a;
         Ui ui = a.ui();
         LinearLayout col = ui.column();
+        LinearLayout behind = ui.section(col, "Behind the island");
+        mode = ui.segmented(Prefs.GLASS_MODE, new String[]{Prefs.MODE_LIQUID, Prefs.MODE_BLUR, Prefs.MODE_OFF},
+                new String[]{"Liquid glass", "Android blur", "Off"}, Prefs.glassMode(a));
+        behind.addView(mode.view());
+        ui.footnote(col, "Liquid glass bends what's behind the island through a lens (needs Shizuku; Android blur stands in until it runs). "
+                + "Android blur only blurs it, without bending, and needs no Shizuku. Off: the island's own body.");
         LinearLayout k = ui.section(col, "Glass");
         kind = ui.segmented(Prefs.GLASS_KIND, new String[]{Prefs.GLASS_STRANDS, Prefs.GLASS_3D, Prefs.GLASS_CLEARPDF},
                 new String[]{"Strands lens", "3D glass", "ClearPDF Glass"}, Prefs.glassKind(a));
         k.addView(kind.view());
         ui.footnote(col, "ClearPDF Glass is the glass of ClearPDF's buttons: a clear lens with a rainbow edge and a bright rim. 3D glass switches back to the Strands lens on its own if your phone can't keep up.");
         LinearLayout g = ui.section(col, null);
-        ui.add(g, ui.switchRow("Liquid glass", Prefs.LIQUID_GLASS, true));
-        ui.add(g, ui.switchRow("Blur without Shizuku", Prefs.SYSTEM_BLUR, true));
         ui.add(g, ui.sliderRow("Clear ↔ Frosted", Prefs.GLASS_FROST, 0, 100, 0,
                 v -> v == 0 ? "Clear" : v == 100 ? "Frosted" : v + " %", a::previewQuietly));
         ui.add(g, ui.sliderRow("Glass tint", Prefs.TINT_PERCENT, 0, 90, 0, v -> v + " %", a::previewQuietly));
@@ -76,15 +81,19 @@ final class GlassPage implements SettingsNav.Page {
 
     @Override public void refresh() {
         kind.select(Prefs.glassKind(a));
+        mode.select(Prefs.glassMode(a));
         String s;
-        if (Prefs.highContrastText(a)) s = "Frosted is forced while High contrast text is on.";
-        else if (ShizukuSetup.state() != ShizukuSetup.State.READY) {
-            boolean blur = Prefs.systemBlur(a) && a.getSystemService(android.view.WindowManager.class).isCrossWindowBlurEnabled();
-            s = blur ? "Shizuku off: the orb is frosted glass over Android's own blur, without the lens bending the wallpaper."
-                    : Prefs.systemBlur(a) ? "Shizuku off and Android's blur is off (battery saver?): the orb shows its own body."
-                    : "Shizuku off: the orb shows its own body, without the wallpaper.";
-        }
-        else s = "Clear shows the wallpaper bent through the orb; Frosted blurs it.";
+        String m = Prefs.glassMode(a);
+        boolean androidBlur = a.getSystemService(android.view.WindowManager.class).isCrossWindowBlurEnabled();
+        if (Prefs.MODE_OFF.equals(m)) s = "Glass is off: the island shows its own body.";
+        else if (Prefs.highContrastText(a)) s = "Frosted is forced while High contrast text is on.";
+        else if (Prefs.MODE_BLUR.equals(m)) s = androidBlur
+                ? "Android blur: what's behind the island is blurred live; Clear ↔ Frosted sets how much."
+                : "Android's blur is off (battery saver?): the island shows its own body until it's back.";
+        else if (ShizukuSetup.state() != ShizukuSetup.State.READY) s = androidBlur
+                ? "Shizuku off: Android blur stands in, without the lens bending the wallpaper."
+                : "Shizuku off and Android's blur is off (battery saver?): the island shows its own body.";
+        else s = "Clear shows the wallpaper bent through the island; Frosted blurs it.";
         note.setText(s);
     }
 }

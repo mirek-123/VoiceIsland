@@ -66,6 +66,7 @@ final class PreviewHeader extends FrameLayout {
     void applyPrefs() {
         Context c = getContext();
         island.setLiquid(Prefs.liquidGlass(c));
+        island.setBlurOnly(Prefs.MODE_BLUR.equals(Prefs.glassMode(c)));
         island.applyLook(c);
         layout = IslandLayout.measure(c);
         relayout();

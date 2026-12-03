@@ -90,20 +90,22 @@ final class MainPage implements SettingsNav.Page {
         boolean service = SiriAccessibilityService.running() != null;
         boolean shizuku = ShizukuSetup.state() == ShizukuSetup.State.READY;
         String last = SiriAccessibilityService.lastDetection;
+        String mode = Prefs.glassMode(a);
+        String glass = Prefs.MODE_OFF.equals(mode) ? "Glass off" : Prefs.MODE_BLUR.equals(mode) ? "Android blur" : "Liquid glass";
         if (!service) {
             statusDot.setColor(Ui.DESTRUCTIVE);
             statusTitle.setText("Accessibility service off");
             statusLine.setText("Can't see assistants yet");
             fix.setVisibility(View.VISIBLE);
-        } else if (!shizuku) {
+        } else if (!shizuku && Prefs.glassLens(a)) {
             statusDot.setColor(Ui.WARNING);
             statusTitle.setText("Ready");
-            statusLine.setText("Live glass off · Shizuku not connected");
+            statusLine.setText("Android blur · Shizuku not connected");
             fix.setVisibility(View.VISIBLE);
         } else {
             statusDot.setColor(Ui.SUCCESS);
             statusTitle.setText("Ready");
-            statusLine.setText(last.isEmpty() ? "Live glass on" : "Live glass on · " + last);
+            statusLine.setText(last.isEmpty() ? glass : glass + " · " + last);
             fix.setVisibility(View.GONE);
         }
         setupValue.setText(service && shizuku ? "All set" : "Needs attention");
