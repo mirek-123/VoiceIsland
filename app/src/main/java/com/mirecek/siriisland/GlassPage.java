@@ -236,7 +236,7 @@ final class GlassPage implements SettingsNav.Page {
         dlg.show();
     }
 
-    /** The selected type's own options (Strands lens, 3D glass, ClearPDF Glass). */
+    /** The selected type's own options (Strands lens, 3D glass, ClearPDF Glass, iOS 27, Tab glass). */
     private void refreshTypeOptions() {
         String kind = Prefs.glassKind(a);
         if (kind.equals(typeShown)) return;

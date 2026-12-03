@@ -870,7 +870,7 @@ final class IslandView extends View {
         if (use3d) ensureFluid();
         runBudget(use3d || useIos27 || useTab);
 
-        if (tabGlass) drawTabGlow(canvas, left, top, w, h);
+        if (useTab || (tabGlass && overBlur)) drawTabGlow(canvas, left, top, w, h);
         drawShadow(canvas);
         if (overBlur) {
             // No backdrop to bend: Android blurs what is behind, the glass's tint, light and rim go on top.
@@ -1271,7 +1271,7 @@ final class IslandView extends View {
         tabFinish.setFloatUniform("uSize", w, h);
         tabFinish.setFloatUniform("uBody", bodyRgbF[0], bodyRgbF[1], bodyRgbF[2]);
         tabFinish.setFloatUniform("uBodyAlpha", live || overBlur ? tabBodyA : 1f);
-        tabFinish.setFloatUniform("uBand", h * ClearPdfGlass.TAB_LENS_HEIGHT * ClearPdfGlass.TAB_BAND);
+        tabFinish.setFloatUniform("uBand", Math.min(h / 2f, h * ClearPdfGlass.TAB_LENS_HEIGHT * edge) * ClearPdfGlass.TAB_BAND);
         tabFinish.setFloatUniform("uRimClear", live || overBlur ? ClearPdfGlass.TAB_RIM_CLEAR : 0f);
         tabFinish.setFloatUniform("uShadowR", shadowR);
         tabFinish.setFloatUniform("uShadowOff", shadowR);
