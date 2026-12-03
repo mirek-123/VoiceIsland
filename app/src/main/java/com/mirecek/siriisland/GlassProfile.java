@@ -58,6 +58,12 @@ final class GlassProfile {
 
     static float blurDp(float frost) { return FROSTED_BLUR_DP * clamp01(frost); }
 
+    /** iOS 27's light diffusion: grows with the bubble (spec §5.3); High contrast text forces the full Frosted blur on top. */
+    static float ios27BlurDp(float progress, boolean forcedFrost) {
+        float p = clamp01(progress);
+        return IOS27_BLUR_DP * (0.7f + 0.6f * p) + (forcedFrost ? FROSTED_BLUR_DP : 0f);
+    }
+
     /** Shadow alpha for {@code light} 0 (dark orb) .. 1 (light orb). */
     static float shadowAlpha(float light) {
         return SHADOW_ALPHA_DARK + (SHADOW_ALPHA_LIGHT - SHADOW_ALPHA_DARK) * clamp01(light);

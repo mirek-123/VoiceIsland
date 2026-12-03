@@ -148,7 +148,12 @@ final class IslandView extends View {
     private RuntimeShader ios27Effect, ios27Solid;
     private RenderEffect ios27Saturate, ios27Diffuse;
     private float ios27DiffuseRadius = -1f;
+    /** uTouch: xy island-local touch point in the shader's (un-jellied) space, z glow. */
     private final float[] touchUniform = new float[4];
+    /** Finger position in this view's pixels, mapped through the jelly at draw time. */
+    private final float[] touchPt = new float[2];
+    private boolean ios27ForcedFrost;
+    private final float[] tmpPt = new float[2];
     private long touchReleasedMs = -1;
     private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Bounce strength (Prefs.bounce): 0 no jiggle, 1 the original spring, 2 very springy. */
@@ -306,6 +311,7 @@ final class IslandView extends View {
         clearPdf = Prefs.glassClearPdf(c);
         ios27 = Prefs.glassIos27(c);
         ios27Tinted = Prefs.pct(c, Prefs.IOS27_TINTED, 30);
+        ios27ForcedFrost = Prefs.highContrastText(c);
         cpBody = ClearPdfGlass.bodyAlpha(Prefs.tint(c));
         bounce = Prefs.bounce(c);
         edge = Math.max(0.4f, Prefs.pct(c, Prefs.GLASS_EDGE, 100));
@@ -631,8 +637,8 @@ final class IslandView extends View {
                         || e.getX() < lastL - slack || e.getX() > lastL + lastW + slack
                         || e.getY() < lastT - slack || e.getY() > lastT + lastH + slack) return false;
                 grabbed = true;
-                touchUniform[0] = e.getX() - lastL;
-                touchUniform[1] = e.getY() - lastT;
+                touchPt[0] = e.getX();
+                touchPt[1] = e.getY();
                 grabPointerId = e.getPointerId(e.getActionIndex());
                 if (!reduceMotion) click[1] += StrandsMotion.CLICK_KICK;
                 burst = Math.min(1.2f, burst + 0.9f);
@@ -648,8 +654,8 @@ final class IslandView extends View {
                 int idx = e.findPointerIndex(grabPointerId);
                 if (idx < 0) return true;
                 float px = e.getX(idx), py = e.getY(idx);
-                touchUniform[0] = px - lastL;
-                touchUniform[1] = py - lastT;
+                touchPt[0] = px;
+                touchPt[1] = py;
                 float nx = band(px - grabX), ny = band(py - grabY);
                 float dt = Math.max(0.004f, (e.getEventTime() - lastMoveMs) / 1000f);
                 lastMoveMs = e.getEventTime();
@@ -884,6 +890,8 @@ final class IslandView extends View {
         s.setFloatUniform("uDepth", lerp(GlassProfile.IOS27_DEPTH_SMALL, GlassProfile.IOS27_DEPTH_LARGE,
                 Math.max(0f, Math.min(1f, progress))));
         s.setFloatUniform("uTinted", ios27Tinted);
+        // Glass tint's part above the Clear body (BODY_CLEAR): extra milk over the backdrop.
+        s.setFloatUniform("uTintExtra", Math.max(0f, body - GlassProfile.BODY_CLEAR) / (1f - GlassProfile.BODY_CLEAR));
         float touchGlow = 0f;
         if (grabbed) touchGlow = 1f;
         else if (touchReleasedMs >= 0) {
@@ -892,6 +900,18 @@ final class IslandView extends View {
             if (touchGlow == 0f) touchReleasedMs = -1;
         }
         touchUniform[2] = touchGlow;
+        // The shader's island space is the un-jellied shape (the canvas carries jellyMatrix), so the
+        // finger goes back through the jelly inverse before the island's origin is subtracted.
+        float tx = touchPt[0], ty = touchPt[1];
+        if (jellyOn) {
+            tmpPt[0] = tx;
+            tmpPt[1] = ty;
+            jellyInverse.mapPoints(tmpPt);
+            tx = tmpPt[0];
+            ty = tmpPt[1];
+        }
+        touchUniform[0] = tx - lastL;
+        touchUniform[1] = ty - lastT;
         s.setFloatUniform("uTouch", touchUniform);
     }
 
@@ -903,7 +923,7 @@ final class IslandView extends View {
             configure(ios27Effect, backdropRect.left - left, backdropRect.top - top, w, h, true);
             configureIos27(ios27Effect);
             if (jellyOn) ios27Effect.setFloatUniform("uJelly", jellyA, jellyB, jellyTx, jellyTy);
-            float blur = (GlassProfile.IOS27_BLUR_DP + GlassProfile.blurDp(frost)) * dp;
+            float blur = Math.round(GlassProfile.ios27BlurDp(progress, ios27ForcedFrost) * dp * 2f) / 2f;
             if (ios27Diffuse == null || blur != ios27DiffuseRadius) {
                 ios27Diffuse = RenderEffect.createChainEffect(ios27Saturate, frostBlur.get(blur));
                 ios27DiffuseRadius = blur;

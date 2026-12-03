@@ -18,6 +18,7 @@ final class Ios27GlassShader {
         "uniform float uEdge;",        // Edge depth slider, 1 = default
         "uniform float uDepth;",       // lens depth 0..1 (grows with the bubble's size)
         "uniform float uTinted;",      // 0 Clear .. 1 Tinted
+        "uniform float uTintExtra;",   // Glass tint above the Clear body, 0..1 (extra milk over the backdrop)
         "uniform float4 uTouch;",      // xy touch point (island px), z glow 0..1
         WaveStyles.FUNCTIONS,
         StrandsLight.FUNCTIONS,
@@ -56,17 +57,18 @@ final class Ios27GlassShader {
         "    if (uHasBackdrop > 0.5) bg = float3(content.eval(jellyOut(hs + q) - uOffset).rgb);",
         // Milk: white in light mode, near-black in dark mode; tint colour overrides.
         "    float3 milk = mix(mix(float3(0.06), float3(0.96), uLight), uTintColor.rgb, uTintColor.a);",
-        "    float cover = mix(uBody, 1.0, 1.0 - uHasBackdrop);",
-        "    float3 c = mix(bg, milk, clamp(max(cover, uTinted * 0.92), 0.0, 1.0));",
+        // Over a backdrop Clear shows it with no milk; Tinted and Glass tint add milk. Without one: the solid body.
+        "    float milkAmt = uHasBackdrop > 0.5 ? clamp(uTinted * 0.92 + uTintExtra, 0.0, 1.0) : 1.0;",
+        "    float3 c = mix(bg, milk, milkAmt);",
         "    c += col;",
         // Strand colours along the bottom rim (the Siri card's glowing bottom edge).
         "    float bottom = smoothstep(0.0, 1.0, nrm.y) * pow(s, 8.0);",
         "    float3 rimLight = grade(1.0 - exp(-sceneLight(float2(v.x * 0.8, 0.0), 1.0 / hs.x, 1.0, level, halo)));",
-        "    c += rimLight * bottom * 0.9 * uIntro;",
+        "    c += rimLight * bottom * 0.9 * uIntro * uDepth;",
         // Two-sided specular hairline, turned by the tilt light; Fresnel brighter at the sides.
         "    float cr = cos(uLightRot);",
         "    float sr = sin(uLightRot);",
-        "    float2 key = float2(cr * -0.707 - sr * -0.707, sr * -0.707 + cr * -0.707);",   // upper left, y down
+        "    float2 key = float2(cr * -0.707 + sr * -0.707, -sr * -0.707 + cr * -0.707);",   // upper left, y down; turns counter-clockwise like orbShade
         "    float facing = dot(nrm, key);",
         "    float hq = (sd + 0.9) / 0.9;",
         "    float hair = exp(-hq * hq);",
