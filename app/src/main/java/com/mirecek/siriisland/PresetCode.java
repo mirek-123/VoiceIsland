@@ -140,11 +140,17 @@ final class PresetCode {
         String name = base;
         for (int n = 2; clashes(name, taken); n++) {
             String suffix = " " + n;
-            String head = base.length() + suffix.length() > GlassPresets.MAX_NAME
-                    ? base.substring(0, GlassPresets.MAX_NAME - suffix.length()).trim() : base;
-            name = head + suffix;
+            name = fit(base, suffix) + suffix;
         }
         return name;
+    }
+
+    /** {@code base} cut so that it and {@code suffix} fit in MAX_NAME, not through an emoji. */
+    private static String fit(String base, String suffix) {
+        int end = GlassPresets.MAX_NAME - suffix.length();
+        if (base.length() <= end) return base;
+        if (end > 0 && Character.isHighSurrogate(base.charAt(end - 1))) end--;
+        return base.substring(0, end).trim();
     }
 
     private static boolean clashes(String name, Collection<String> taken) {

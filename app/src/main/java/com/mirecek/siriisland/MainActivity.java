@@ -12,7 +12,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
@@ -46,6 +45,8 @@ public final class MainActivity extends Activity {
     /** The setup guide while it is open, and the depth it sits at; it is left once the stack gets shallower. */
     private SetupGuide guide;
     private int guideDepth;
+    /** The first-start guide is about to open (it is posted from onCreate). */
+    private boolean guideQueued;
 
     /** Keeps the preview and the visible page in sync with the settings. Held strongly: prefs keep weak refs. */
     private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (prefs, key) -> {
@@ -98,8 +99,15 @@ public final class MainActivity extends Activity {
         nav = new SettingsNav(this, container, this::onDepthChanged);
         mainPage = new MainPage(this);
         nav.setRoot(mainPage);
-        if (firstStart) main.post(this::openSetupGuide);
-        openLink(getIntent());
+        if (firstStart) {
+            guideQueued = true;
+            main.post(() -> {
+                guideQueued = false;
+                openSetupGuide();
+            });
+        }
+        // Only a fresh start: after a recreate (reset, rotation, a killed process) the link was dealt with already.
+        if (savedInstanceState == null) openLink(getIntent());
 
         Shizuku.addRequestPermissionResultListener(permissionListener);
         Shizuku.addBinderReceivedListenerSticky(binderListener);
@@ -114,6 +122,7 @@ public final class MainActivity extends Activity {
         Shizuku.removeBinderReceivedListener(binderListener);
         Shizuku.removeBinderDeadListener(binderDeadListener);
         Prefs.get(this).unregisterOnSharedPreferenceChangeListener(prefListener);
+        PresetShare.dismissOpen();
         super.onDestroy();
     }
 
@@ -122,13 +131,20 @@ public final class MainActivity extends Activity {
         super.onResume();
         AccessibilityToggle.ensureRunning(this);
         main.post(ticker);
-        if (!askedAudio && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            askedAudio = true;
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
-        }
-        header.resume();
+        askAudioOnce();
         if (soundPage != null) soundPage.forgetName();
-        header.voice.start();
+        if (header.getVisibility() == View.VISIBLE) { // hidden while the setup guide has the screen
+            header.resume();
+            header.voice.start();
+        }
+    }
+
+    /** The microphone prompt, once; not over the setup guide, which asks for it when it closes. */
+    private void askAudioOnce() {
+        if (askedAudio || guide != null || guideQueued) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return;
+        askedAudio = true;
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
     }
 
     @Override
@@ -144,12 +160,22 @@ public final class MainActivity extends Activity {
             guide.dismissed();
             guide = null;
             Prefs.get(this).edit().putBoolean(Prefs.ONBOARDED, true).apply();
+            askAudioOnce();
         }
-        // The setup guide has the whole screen.
+        // The setup guide has the whole screen. The preview is off screen meanwhile, as while the app is
+        // paused, and comes back from resume() in its finished open state.
         boolean full = top instanceof SetupGuide;
+        boolean wasFull = header.getVisibility() != View.VISIBLE;
         titleBar.setVisibility(full ? View.GONE : View.VISIBLE);
         header.setVisibility(full ? View.GONE : View.VISIBLE);
         titleBar.removeAllViews();
+        if (full && !wasFull) {
+            header.pause();
+            header.voice.stop();
+        } else if (!full && wasFull) {
+            header.resume();
+            header.voice.start();
+        }
         if (full) return;
         if (depth == 0) {
             titleBar.addView(ui.largeTitle(getString(R.string.app_name)));
@@ -216,20 +242,10 @@ public final class MainActivity extends Activity {
     private void openLink(Intent i) {
         Uri u = i == null ? null : i.getData();
         if (u == null || !Intent.ACTION_VIEW.equals(i.getAction()) || !"voiceisland".equals(u.getScheme())) return;
-        setIntent(new Intent(Intent.ACTION_MAIN)); // a recreate (reset, rotation) must not ask again
         String text = u.toString();
-        if (header.getWidth() > 0 && header.wallpaper() != null) {
-            PresetShare.confirmImport(this, text);
-            return;
-        }
-        // Cold start: the card picture needs the preview wallpaper, which exists after the first layout.
-        header.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override public void onGlobalLayout() {
-                if (header.getWidth() == 0 || header.wallpaper() == null) return;
-                header.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                PresetShare.confirmImport(MainActivity.this, text);
-            }
-        });
+        // Posted: the dialog's card picture is drawn from the preview wallpaper (a missing one is fine), and
+        // on a first start the guide is already up by then.
+        main.post(() -> { if (!isFinishing() && !isDestroyed()) PresetShare.confirmImport(this, text); });
     }
 
     @Override

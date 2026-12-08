@@ -69,4 +69,29 @@ public class ErrorLogTextTest {
         assertTrue(s.contains("IllegalStateException: outer"));
         assertTrue(s.contains("Caused by: java.lang.RuntimeException: inner"));
     }
+
+    @Test public void aRepeatedEntryShowsItsCountInTheHeaderOnly() {
+        String e = entry(1, "boom\nmore");
+        assertEquals(e, ErrorLogText.repeated(e, 1));
+        String r = ErrorLogText.repeated(e, 12);
+        assertTrue(r.startsWith("### 2001-09-09 01:46:41 \u00b7 v1.58 \u00b7 main \u00b7 tag1 \u00b7 \u00d712\nboom\nmore\n"));
+        assertEquals(1, ErrorLogText.count(r));
+    }
+
+    @Test public void replacingAnEntryKeepsTheOthersAndTheOrder() {
+        String a = entry(1, "a"), b = entry(2, "b"), c = entry(3, "c");
+        String log = a + b + c;
+        String twice = ErrorLogText.repeated(b, 2);
+        String log2 = ErrorLogText.replaceLast(log, b, twice, 1000);
+        assertEquals(a + twice + c, log2);
+        // The counted form is found again on the next update.
+        assertEquals(a + ErrorLogText.repeated(b, 4) + c,
+                ErrorLogText.replaceLast(log2, twice, ErrorLogText.repeated(b, 4), 1000));
+    }
+
+    @Test public void anEntryPushedOutOfTheLogIsAppendedAgainWithItsCount() {
+        String a = entry(1, "a"), b = entry(2, "b");
+        String log = ErrorLogText.replaceLast(b, a, ErrorLogText.repeated(a, 3), 1000);
+        assertEquals(b + ErrorLogText.repeated(a, 3), log);
+    }
 }

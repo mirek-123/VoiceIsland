@@ -39,12 +39,29 @@ import java.util.Map;
 final class PresetShare {
     private PresetShare() {}
 
+    /** The share or import dialog on screen, if any: a new one replaces it instead of stacking on top. */
+    private static AlertDialog open;
+
+    private static void present(AlertDialog dlg) {
+        dismissOpen();
+        open = dlg;
+        dlg.setOnDismissListener(x -> { if (open == dlg) open = null; });
+        dlg.show();
+    }
+
+    /** Closes the share or import dialog that is showing (when its activity goes away, or another one is about to show). */
+    static void dismissOpen() {
+        AlertDialog d = open;
+        open = null;
+        if (d != null && d.isShowing()) d.dismiss();
+    }
+
     // ---- sharing ----
 
     /** A dialog with the QR code of the preset's link and Share / Copy code buttons. */
     static void share(MainActivity a, String name, int[] values) {
-        String code = PresetCode.encode(name, values);
-        String link = PresetCode.LINK_PREFIX + code;
+        String link = PresetCode.link(name, values);
+        String code = PresetCode.extract(link);
         Ui ui = a.ui();
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -74,7 +91,7 @@ final class PresetShare {
                 Toast.makeText(a, "Code copied", Toast.LENGTH_SHORT).show();
             });
         });
-        dlg.show();
+        present(dlg);
     }
 
     /** The Android share sheet with the look's link in a short message. */
@@ -123,7 +140,7 @@ final class PresetShare {
      */
     static void importLook(MainActivity a) {
         String clip = clipboard(a);
-        if (PresetCode.extract(clip) != null) {
+        if (decodeOrNull(clip) != null) { // anything else on the clipboard (a newer or damaged code too) goes to the paste box
             confirmImport(a, clip);
             return;
         }
@@ -144,7 +161,18 @@ final class PresetShare {
             dlg.dismiss();
             confirmImport(a, text);
         }));
-        dlg.show();
+        present(dlg);
+    }
+
+    /** The look in {@code text} (a code, a link or a share message), or null if there is none or it is unusable. */
+    private static PresetCode.Decoded decodeOrNull(String text) {
+        String code = PresetCode.extract(text);
+        if (code == null) return null;
+        try {
+            return PresetCode.decode(code);
+        } catch (PresetCode.BadCode e) {
+            return null;
+        }
     }
 
     private static String clipboard(MainActivity a) {
@@ -166,13 +194,14 @@ final class PresetShare {
             if (code == null) throw new PresetCode.BadCode("That isn't a Voice Island look code.");
             d = PresetCode.decode(code);
         } catch (PresetCode.BadCode e) {
-            new AlertDialog.Builder(a).setTitle("Can't import this look").setMessage(e.getMessage())
-                    .setPositiveButton("OK", null).show();
+            present(new AlertDialog.Builder(a).setTitle("Can't import this look").setMessage(e.getMessage())
+                    .setPositiveButton("OK", null).create());
             return;
         }
-        GlassPresets.Preset same = PresetStore.savedWith(a, d.values);
+        List<GlassPresets.Preset> saved = PresetStore.saved(a);
+        GlassPresets.Preset same = GlassPresets.match(d.values, saved); // a built-in look counts too
         List<String> taken = new ArrayList<>();
-        for (GlassPresets.Preset p : PresetStore.saved(a)) taken.add(p.name);
+        for (GlassPresets.Preset p : saved) taken.add(p.name);
         String name = same != null ? same.name : PresetCode.uniqueName(d.name, taken);
         GlassPresets.Preset look = new GlassPresets.Preset(name, false, d.values);
 
@@ -217,6 +246,6 @@ final class PresetShare {
                 a.presetImported();
             });
         }
-        b.show();
+        present(b.create());
     }
 }

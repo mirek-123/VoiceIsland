@@ -5,6 +5,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
 /**
  * Edit look: every glass setting a preset covers on one page, with the live preview above, so a look
  * can be built (or a saved one changed) without hopping between the Glass page's sections. Changes
@@ -21,6 +27,9 @@ final class PresetEditPage implements SettingsNav.Page {
     private Ui.Choice kind;
     private ColorRow tintColor, rimColor;
     private TextView update;
+    /** The saved-presets JSON last parsed, and its parse: slider steps and the ticker must not re-parse it. */
+    private String savedJson;
+    private List<GlassPresets.Preset> savedCache = new ArrayList<>();
 
     /** @param editing the saved preset being edited, or null */
     PresetEditPage(MainActivity a, String editing) {
@@ -103,25 +112,41 @@ final class PresetEditPage implements SettingsNav.Page {
 
     private void share() {
         int[] now = PresetStore.current(a);
-        GlassPresets.Preset p = GlassPresets.match(now, PresetStore.saved(a));
-        PresetShare.share(a, p != null ? p.name : editing != null ? editing : "My look", now);
+        GlassPresets.Preset p = GlassPresets.match(now, saved());
+        PresetShare.share(a, p != null ? p.name : editing != null ? editing : PresetCode.FALLBACK_NAME, now);
     }
 
     @Override public String title() { return "Edit look"; }
 
     @Override public View view() { return root; }
 
+    private List<GlassPresets.Preset> saved() {
+        String json = PresetStore.savedJson(a);
+        if (!Objects.equals(json, savedJson)) {
+            savedJson = json;
+            savedCache = GlassPresets.parse(json);
+        }
+        return savedCache;
+    }
+
+    /** The saved preset called {@code name} (any case, like PresetStore), or null. */
+    private GlassPresets.Preset savedNamed(String name) {
+        String low = name.toLowerCase(Locale.ROOT);
+        for (GlassPresets.Preset p : saved()) if (p.name.toLowerCase(Locale.ROOT).equals(low)) return p;
+        return null;
+    }
+
     @Override public void refresh() {
-        if (editing != null && !PresetStore.exists(a, editing)) editing = null;
+        GlassPresets.Preset editedPreset = editing == null ? null : savedNamed(editing);
+        if (editing != null && editedPreset == null) editing = null;
         tintColor.refresh();
         rimColor.refresh();
         kind.select(Prefs.glassKind(a));
         int[] now = PresetStore.current(a);
-        GlassPresets.Preset match = GlassPresets.match(now, PresetStore.saved(a));
+        GlassPresets.Preset match = GlassPresets.match(now, saved());
         String s;
         if (editing != null) {
-            GlassPresets.Preset saved = PresetStore.savedWith(a, now);
-            s = saved != null && saved.name.equals(editing) ? "Editing \u201c" + editing + "\u201d."
+            s = Arrays.equals(editedPreset.values(), now) ? "Editing \u201c" + editing + "\u201d."
                     : "Editing \u201c" + editing + "\u201d: you have unsaved changes.";
         } else s = match != null ? "This look is the preset \u201c" + match.name + "\u201d. Change anything, then save it as your own."
                 : "A custom look. Save it as a preset to keep it.";

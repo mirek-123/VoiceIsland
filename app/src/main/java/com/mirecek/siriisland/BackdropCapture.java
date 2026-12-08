@@ -20,6 +20,8 @@ import java.util.function.Supplier;
  */
 final class BackdropCapture {
     private static final String TAG = "SiriIsland";
+    /** Why there is no backdrop while a FLAG_SECURE window is behind the island: expected, not an error. */
+    static final String SECURE_WINDOW = "secure window behind the island";
     /** Capture as fast as the shell returns frames (~10 ms each), up to one per 120 Hz refresh. */
     private static final long FRAME_MS = 8;
     private static final long RETRY_MS = 120;
@@ -82,7 +84,7 @@ final class BackdropCapture {
                         if (info[1] == 1) {
                             // Part of the backdrop is a secure window, which the capture blacks out.
                             buffer.close();
-                            main.post(() -> { if (running) sink.onBackdropUnavailable("secure window behind the island"); });
+                            main.post(() -> { if (running) sink.onBackdropUnavailable(SECURE_WINDOW); });
                         } else {
                             Bitmap frame = Bitmap.wrapHardwareBuffer(buffer, colorSpaceOf(info[0]));
                             buffer.close();

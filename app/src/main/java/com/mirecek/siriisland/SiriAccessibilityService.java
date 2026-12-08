@@ -513,7 +513,7 @@ public final class SiriAccessibilityService extends AccessibilityService
                     captureError = null;
                 }
                 @Override public void onBackdropUnavailable(String reason) {
-                    if (!reason.equals(captureError)) ErrorLog.note(SiriAccessibilityService.this, "glass.capture", reason);
+                    if (!reason.equals(captureError) && !BackdropCapture.SECURE_WINDOW.equals(reason)) ErrorLog.note(SiriAccessibilityService.this, "glass.capture", reason);
                     captureError = reason;
                     if (island == target) target.clearBackdrop();
                 }

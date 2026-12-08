@@ -37,7 +37,28 @@ final class ErrorLogText {
      * entries go first; an entry that alone exceeds the cap is cut at its end (its top lines stay).
      */
     static String append(String log, String entry, int maxChars) {
-        String s = log.isEmpty() || log.endsWith("\n") ? log + entry : log + "\n" + entry;
+        return fit(log.isEmpty() || log.endsWith("\n") ? log + entry : log + "\n" + entry, maxChars);
+    }
+
+    /** {@code entry} with " · ×N" after its header for a failure that happened {@code times} times; unchanged below 2. */
+    static String repeated(String entry, int times) {
+        if (times < 2) return entry;
+        int nl = entry.indexOf('\n');
+        return entry.substring(0, nl) + " · \u00d7" + times + entry.substring(nl);
+    }
+
+    /**
+     * {@code log} with the last occurrence of {@code old} replaced by {@code replacement}, kept under
+     * {@code maxChars} like {@link #append}. If {@code old} is gone (pushed out of the log or cleared),
+     * {@code replacement} is appended instead.
+     */
+    static String replaceLast(String log, String old, String replacement, int maxChars) {
+        int i = log.lastIndexOf(old);
+        if (i < 0) return append(log, replacement, maxChars);
+        return fit(log.substring(0, i) + replacement + log.substring(i + old.length()), maxChars);
+    }
+
+    private static String fit(String s, int maxChars) {
         while (s.length() > maxChars) {
             int next = s.indexOf("\n" + MARK);
             if (next < 0) break;

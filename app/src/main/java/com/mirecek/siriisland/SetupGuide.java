@@ -58,7 +58,7 @@ final class SetupGuide implements SettingsNav.Page {
         });
         ui.pressable(skipShizuku);
         shizuku.card.addView(skipShizuku, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
-        assistant = new Step(ui, col, 3, "Choose your assistant",
+        assistant = new Step(ui, col, 3, "Choose your assistants",
                 "", "Choose assistants", () -> a.open(a.assistantsPage()));
         tryIt = new Step(ui, col, 4, "Try it",
                 "Opens the island on your screen so you can see it.", "Try it", this::tryIt);

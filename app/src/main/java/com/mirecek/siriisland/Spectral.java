@@ -12,9 +12,6 @@ package com.mirecek.siriisland;
 final class Spectral {
     private Spectral() {}
 
-    /** Samples spread over the glass's wallpaper (cheap texture reads) and over the strands light (costly). */
-    static final int WALLPAPER = 7, LIGHT = 5;
-
     /** Kyant's 7 samples: red, orange, yellow, green, cyan, blue, purple; r, g, b per sample, for {@code uSpec7}. */
     static final float[] W7 = {
         1f / 3.5f, 0f, 0f,
