@@ -10,6 +10,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.function.Consumer;
+
 /** Accessibility service and Shizuku: state, one-tap setup and its log. */
 final class SetupPage implements SettingsNav.Page {
     private final MainActivity a;
@@ -20,6 +22,8 @@ final class SetupPage implements SettingsNav.Page {
     private final TextView shizukuButton;
     private final TextView shizukuLog;
     private boolean setupRunning;
+    /** The setup guide follows the Shizuku setup log too while it is open. */
+    private Consumer<String> logSink;
 
     SetupPage(MainActivity a) {
         this.a = a;
@@ -39,6 +43,8 @@ final class SetupPage implements SettingsNav.Page {
         g.addView(shizukuLog);
         ui.footnote(col, "Works alongside Hyper Bridge: while Xiao Ai is open Voice Island covers the cutout, then hands it back.");
         ui.footnote(col, "On HyperOS also set Voice Island to Autostart and Battery saver → No restrictions.");
+        LinearLayout guide = ui.section(col, null);
+        ui.add(guide, ui.navRow(R.drawable.ic_setup, Ui.ACCENT, "Show setup guide", null, a::openSetupGuide), 60);
         root = ui.scroll(col);
         refresh();
     }
@@ -46,6 +52,10 @@ final class SetupPage implements SettingsNav.Page {
     @Override public String title() { return "Setup"; }
 
     @Override public View view() { return root; }
+
+    boolean setupRunning() { return setupRunning; }
+
+    void setLogSink(Consumer<String> sink) { logSink = sink; }
 
     @Override public void refresh() {
         boolean listed = AccessibilityToggle.isListed(a);
@@ -76,7 +86,7 @@ final class SetupPage implements SettingsNav.Page {
         else refresh();
     }
 
-    private void enableAccessibility() {
+    void enableAccessibility() {
         if (AccessibilityToggle.ensureRunning(a) && AccessibilityToggle.isListed(a)) {
             refresh();
             return;
@@ -86,7 +96,7 @@ final class SetupPage implements SettingsNav.Page {
         a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
     }
 
-    private void onShizukuClicked() {
+    void onShizukuClicked() {
         switch (ShizukuSetup.state()) {
             case NOT_RUNNING:
                 Intent launch = a.getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
@@ -109,7 +119,10 @@ final class SetupPage implements SettingsNav.Page {
         shizukuStatus.setText("Working…");
         shizukuLog.setText("");
         shizukuLog.setVisibility(View.VISIBLE);
-        ShizukuSetup.run(a, line -> shizukuLog.append((shizukuLog.length() > 0 ? "\n" : "") + line), () -> {
+        ShizukuSetup.run(a, line -> {
+            shizukuLog.append((shizukuLog.length() > 0 ? "\n" : "") + line);
+            if (logSink != null) logSink.accept(line);
+        }, () -> {
             setupRunning = false;
             shizukuButton.setEnabled(true);
             refresh();

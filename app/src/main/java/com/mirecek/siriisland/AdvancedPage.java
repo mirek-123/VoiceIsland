@@ -5,12 +5,15 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Detection status and Reset to defaults. */
+/** Detection status, the setup guide and error log, Reset to defaults. */
 final class AdvancedPage implements SettingsNav.Page {
     private final View root;
     private final TextView detection;
+    private final TextView errorCount;
+    private final MainActivity a;
 
     AdvancedPage(MainActivity a) {
+        this.a = a;
         Ui ui = a.ui();
         LinearLayout col = ui.column();
         LinearLayout g = ui.section(col, "Detection");
@@ -18,6 +21,11 @@ final class AdvancedPage implements SettingsNav.Page {
         detection.setPadding(ui.px(16), ui.px(14), ui.px(16), ui.px(14));
         detection.setLineSpacing(0, 1.2f);
         g.addView(detection);
+
+        LinearLayout support = ui.section(col, "Support");
+        ui.add(support, ui.navRow(R.drawable.ic_setup, Ui.ACCENT, "Show setup guide", null, a::openSetupGuide), 60);
+        errorCount = ui.value("");
+        ui.add(support, ui.navRow(R.drawable.ic_advanced, Ui.WARNING, "Error log", errorCount, () -> a.open(a.errorLogPage())), 60);
 
         col.addView(ui.button("Reset to defaults", Ui.DESTRUCTIVE, a::confirmReset), ui.fullWidth(24));
         ui.footnote(col, "Resets every Voice Island setting. Setup (accessibility, Shizuku) is not affected.");
@@ -44,5 +52,7 @@ final class AdvancedPage implements SettingsNav.Page {
         String last = SiriAccessibilityService.lastDetection;
         String glass = SiriAccessibilityService.glassStatus;
         detection.setText((last.isEmpty() ? "Waiting for an assistant…" : last) + (glass.isEmpty() ? "" : "\n" + glass));
+        int errors = ErrorLogText.count(ErrorLog.read(a));
+        errorCount.setText(errors == 0 ? "None" : Integer.toString(errors));
     }
 }

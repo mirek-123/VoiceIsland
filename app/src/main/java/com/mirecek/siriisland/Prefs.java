@@ -102,6 +102,8 @@ final class Prefs {
     static final String TAB_GLOW = "tab_glow";
     /** The user's saved glass presets, JSON (see GlassPresets). Kept by Reset to defaults. */
     static final String GLASS_PRESETS_USER = "glass_presets_user";
+    /** The first-start setup guide was seen (or the app was already set up). Kept by Reset to defaults. */
+    static final String ONBOARDED = "onboarded";
     /** Bounce / jiggle strength for every glass style, 0..200 % (100 = the original feel). */
     static final String BOUNCE = "bounce_percent";
     static final String STYLE_STRANDS = "strands";
@@ -120,6 +122,8 @@ final class Prefs {
     }
 
     static boolean enabled(Context c) { return get(c).getBoolean(ENABLED, true); }
+
+    static boolean onboarded(Context c) { return get(c).getBoolean(ONBOARDED, false); }
 
     static java.util.Set<String> triggerApps(Context c) {
         return java.util.Set.copyOf(get(c).getStringSet(TRIGGER_APPS, Assistants.DEFAULT));

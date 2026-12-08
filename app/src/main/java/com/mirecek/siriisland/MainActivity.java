@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
@@ -40,6 +41,10 @@ public final class MainActivity extends Activity {
     private AdvancedPage advancedPage;
     private AssistantsPage assistantsPage;
     private boolean askedAudio;
+    private ErrorLogPage errorLogPage;
+    /** The setup guide while it is open, and the depth it sits at; it is left once the stack gets shallower. */
+    private SetupGuide guide;
+    private int guideDepth;
 
     /** Keeps the preview and the visible page in sync with the settings. Held strongly: prefs keep weak refs. */
     private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (prefs, key) -> {
@@ -66,6 +71,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ErrorLog.install(this);
+        // Before anything else touches the settings: a first start has none saved yet.
+        boolean firstStart = !Prefs.onboarded(this) && Prefs.get(this).getAll().isEmpty()
+                && !AccessibilityToggle.isListed(this);
+        if (!Prefs.onboarded(this) && !firstStart) Prefs.get(this).edit().putBoolean(Prefs.ONBOARDED, true).apply();
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
         ui = new Ui(this);
@@ -87,6 +97,7 @@ public final class MainActivity extends Activity {
         nav = new SettingsNav(this, container, this::onDepthChanged);
         mainPage = new MainPage(this);
         nav.setRoot(mainPage);
+        if (firstStart) main.post(this::openSetupGuide);
 
         Shizuku.addRequestPermissionResultListener(permissionListener);
         Shizuku.addBinderReceivedListenerSticky(binderListener);
@@ -127,7 +138,17 @@ public final class MainActivity extends Activity {
     }
 
     private void onDepthChanged(SettingsNav.Page top, int depth) {
+        if (guide != null && depth < guideDepth) {
+            guide.dismissed();
+            guide = null;
+            Prefs.get(this).edit().putBoolean(Prefs.ONBOARDED, true).apply();
+        }
+        // The setup guide has the whole screen.
+        boolean full = top instanceof SetupGuide;
+        titleBar.setVisibility(full ? View.GONE : View.VISIBLE);
+        header.setVisibility(full ? View.GONE : View.VISIBLE);
         titleBar.removeAllViews();
+        if (full) return;
         if (depth == 0) {
             titleBar.addView(ui.largeTitle(getString(R.string.app_name)));
             header.animateCollapse(mainPage.collapse());
@@ -165,6 +186,18 @@ public final class MainActivity extends Activity {
     SetupPage setupPage() { if (setupPage == null) setupPage = new SetupPage(this); return setupPage; }
 
     AdvancedPage advancedPage() { if (advancedPage == null) advancedPage = new AdvancedPage(this); return advancedPage; }
+
+    ErrorLogPage errorLogPage() { if (errorLogPage == null) errorLogPage = new ErrorLogPage(this); return errorLogPage; }
+
+    void openSetupGuide() {
+        if (guide != null) return;
+        guide = new SetupGuide(this);
+        guideDepth = nav.depth() + 1;
+        nav.push(guide);
+    }
+
+    /** Done or Skip in the setup guide. */
+    void closeSetupGuide() { nav.pop(); }
 
     AssistantsPage assistantsPage() { if (assistantsPage == null) assistantsPage = new AssistantsPage(this); return assistantsPage; }
 
@@ -210,6 +243,7 @@ public final class MainActivity extends Activity {
                     String presets = Prefs.get(this).getString(Prefs.GLASS_PRESETS_USER, null);
                     SharedPreferences.Editor e = Prefs.get(this).edit().clear();
                     if (presets != null) e.putString(Prefs.GLASS_PRESETS_USER, presets);
+                    e.putBoolean(Prefs.ONBOARDED, true);
                     e.commit();
                     Toast.makeText(this, "Settings reset", Toast.LENGTH_SHORT).show();
                     recreate();

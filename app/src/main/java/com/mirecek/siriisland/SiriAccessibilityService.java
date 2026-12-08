@@ -64,8 +64,16 @@ public final class SiriAccessibilityService extends AccessibilityService
 
     static volatile String lastDetection = "";
     static volatile String glassStatus = "";
+    /** The last glass fallback written to the error log. */
+    private String notedGlassStatus = "";
 
     static SiriAccessibilityService running() { return instance; }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        ErrorLog.install(this);
+    }
 
     @Override
     protected void onServiceConnected() {
@@ -215,10 +223,18 @@ public final class SiriAccessibilityService extends AccessibilityService
         else if (island.systemGlass()) glassStatus = Prefs.glassLens(this)
                 ? "Android blur until Shizuku runs (no lens bending)"
                 : "Android blur";
-        else glassStatus = "No live wallpaper"
-                + (!Prefs.glassLens(this) ? " (Android's blur is off)"
-                : captureError != null ? " (capture failed: " + captureError + ")" : " (Shizuku off)")
-                + ": the orb's own body";
+        else {
+            glassStatus = "No live wallpaper"
+                    + (!Prefs.glassLens(this) ? " (Android's blur is off)"
+                    : captureError != null ? " (capture failed: " + captureError + ")" : " (Shizuku off)")
+                    + ": the orb's own body";
+            // Android's blur was asked for and is unavailable (cross-window blur off, or the blur drawable failed);
+            // written once per distinct reason, not every time the island opens. A missing Shizuku is a setting, not an error.
+            if (!Prefs.glassLens(this) && !glassStatus.equals(notedGlassStatus)) {
+                notedGlassStatus = glassStatus;
+                ErrorLog.note(this, "glass.fallback", glassStatus);
+            }
+        }
     }
 
     /**
@@ -268,6 +284,7 @@ public final class SiriAccessibilityService extends AccessibilityService
             } catch (WindowManager.BadTokenException e) {
                 // Connection lost without onUnbind: forget this instance and let the system rebind.
                 Log.w(TAG, "Overlay token is dead; rebinding the service", e);
+                ErrorLog.note(this, "overlay.token", e);
                 island = null;
                 if (instance == this) instance = null;
                 AccessibilityToggle.ensureRunning(getApplicationContext());
@@ -496,6 +513,7 @@ public final class SiriAccessibilityService extends AccessibilityService
                     captureError = null;
                 }
                 @Override public void onBackdropUnavailable(String reason) {
+                    if (!reason.equals(captureError)) ErrorLog.note(SiriAccessibilityService.this, "glass.capture", reason);
                     captureError = reason;
                     if (island == target) target.clearBackdrop();
                 }
