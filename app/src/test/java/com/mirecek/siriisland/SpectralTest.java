@@ -13,10 +13,10 @@ public class SpectralTest {
     }
 
     /** Where the channel sits along the spread, in the shader's direction for that style. */
-    private static float centroid(float[] w, int channel, boolean corners) {
+    private static float centroid(float[] w, int channel, boolean prism) {
         int n = w.length / 3;
         float c = 0f;
-        for (int i = 0; i < n; i++) c += w[i * 3 + channel] * Spectral.position(i, n, corners);
+        for (int i = 0; i < n; i++) c += w[i * 3 + channel] * Spectral.position(i, n, prism);
         return c;
     }
 
@@ -27,7 +27,7 @@ public class SpectralTest {
         }
     }
 
-    @Test public void cornersPutRedOnTheFullDisplacementAndPurpleOnTheOtherEnd() {
+    @Test public void prismPutsRedOnTheFullSpreadAndPurpleOnTheOtherEnd() {
         for (float[] w : new float[][]{Spectral.w7(true), Spectral.w5(true)}) {
             float r = centroid(w, 0, true), g = centroid(w, 1, true), b = centroid(w, 2, true);
             assertTrue(r > 0.2f);

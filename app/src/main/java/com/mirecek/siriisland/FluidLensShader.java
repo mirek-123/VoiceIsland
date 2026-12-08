@@ -90,9 +90,9 @@ final class FluidLensShader {
         "    float rho = clamp(1.0 + outline / rr, 0.0, 1.0);",
         "    float bend = clamp(1.0 - abs(n.z), 0.0, 1.0);",
         // Chromatic aberration: the exit ray's index of refraction is spread around uIor, red at one end and
-        // blue/purple at the other, evenly all round or on the diagonals (Spectral); the wallpaper and the light
+        // blue/purple at the other, smooth or as ClearPDF's prism bands (Spectral); the wallpaper and the light
         // are read at 5 points and weighed by the spectrum.
-        "    float spread = uDispersion * specK(0.16, 0.7, ip - hs, hs);",
+        "    float spread = uDispersion * specK(0.16, 0.35);",
         "    bool split = escaped > 0.5 && abs(spread) > 0.003 && abs(n.z) < 0.97;",
         "    float3 bg = float3(0.0);",
         "    float halo = 0.0;",

@@ -256,10 +256,10 @@ final class Prefs {
     /** Open bounce 0 (none) .. 1 (a clear overshoot) .. 2 (very springy); 0 under Reduce Motion. */
     static float openBounce(Context c) { return reduceMotion(c) ? 0f : get(c).getInt(OPEN_BOUNCE, 0) / 100f; }
 
-    /** ClearPDF's corner rainbow (prism fringes on the diagonals) instead of the even one all round (not part of a glass preset). */
-    static final String CORNER_RAINBOW = "corner_rainbow";
+    /** ClearPDF colour aberration: wider, vivid prism bands wherever the glass bends the picture, instead of the soft fringe (not part of a glass preset). */
+    static final String CLEARPDF_ABERRATION = "clearpdf_aberration";
 
-    static boolean cornerRainbow(Context c) { return get(c).getBoolean(CORNER_RAINBOW, false); }
+    static boolean clearPdfAberration(Context c) { return get(c).getBoolean(CLEARPDF_ABERRATION, false); }
 
     /** How the bubble springs when held and let go (not part of a glass preset). */
     static final String BOUNCE_STYLE = "bounce_style";

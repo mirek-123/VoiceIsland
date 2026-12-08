@@ -93,9 +93,9 @@ final class GlassPage implements SettingsNav.Page {
         ui.add(lens, GlassRows.slider(ui, Prefs.GLASS_REFRACTION, a::previewQuietly));
         ui.add(lens, GlassRows.slider(ui, Prefs.GLASS_DISPERSION, a::previewQuietly));
         ui.add(lens, GlassRows.slider(ui, Prefs.GLASS_RIM, a::previewQuietly));
-        ui.add(lens, ui.switchRow("Corner rainbow (ClearPDF)", Prefs.CORNER_RAINBOW, false));
+        ui.add(lens, ui.switchRow("ClearPDF colour aberration", Prefs.CLEARPDF_ABERRATION, false));
         ui.add(lens, ui.switchRow("React to stretch", Prefs.STRETCH_REACT, true));
-        ui.footnote(col, "Refraction bends the light around the rim; chromatic aberration splits it into a rainbow edge, evenly all round. Corner rainbow puts it only on the four diagonals in sharp prism colours, as on ClearPDF's tab bar. With React to stretch on, pulling the bubble tilts the strands toward your finger and makes the rim catch more light.");
+        ui.footnote(col, "Refraction bends the light around the rim; chromatic aberration splits it into a soft rainbow edge wherever the glass bends the picture. ClearPDF colour aberration makes that split wider, in vivid prism bands, as on ClearPDF's tab bar. With React to stretch on, pulling the bubble tilts the strands toward your finger and makes the rim catch more light.");
         LinearLayout look = ui.section(col, "Glass body");
         ui.add(look, GlassRows.slider(ui, Prefs.GLASS_VIBRANCY, a::previewQuietly));
         ui.add(look, GlassRows.slider(ui, Prefs.GLASS_BRIGHTNESS, a::previewQuietly));
@@ -152,7 +152,7 @@ final class GlassPage implements SettingsNav.Page {
         android.graphics.Bitmap art = a.header().artWallpaper();
         // The cards depend on the saved presets, the wallpaper and what the island looks like around the glass.
         String sig = savedJson + "|" + (wall == null ? 0 : wall.getGenerationId())
-                + "|" + Prefs.theme(a).id + "|" + Prefs.orb(a) + "|" + Prefs.night(a) + "|" + Prefs.cornerRainbow(a);
+                + "|" + Prefs.theme(a).id + "|" + Prefs.orb(a) + "|" + Prefs.night(a) + "|" + Prefs.clearPdfAberration(a);
         GlassPresets.Preset now = GlassPresets.match(PresetStore.current(a), saved);
         if (!sig.equals(presetSig)) {
             presetSig = sig;

@@ -66,10 +66,10 @@ final class Ios27GlassShader {
         "    float ribbon = exp(-ry * ry) * (1.0 - 0.8 * smoothstep(0.6, 0.95, s));",
         "    col *= mix(ribbon, 1.0, uThink);",
         "    float3 bg = float3(0.0);",
-        // Chromatic aberration in the rim band: the displacement is spread evenly all round or on the
-        // diagonals (Spectral), 5 samples weighed by the spectrum.
+        // Chromatic aberration in the rim band: the displacement is spread, smooth or as ClearPDF's prism bands
+        // (Spectral), 5 samples weighed by the spectrum.
         "    if (uHasBackdrop > 0.5) {",
-        "        float cc = uDispersion * specK(0.45, 2.0, p, hs);",
+        "        float cc = uDispersion * specK(0.45, 1.0);",
         "        if (D > 0.5 && abs(cc) > 0.002) {",
         "            float jit = specJit(fc);",
         "            for (int i = 0; i < 5; i++) {",

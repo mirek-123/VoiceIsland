@@ -174,18 +174,17 @@ final class ClearPdfGlass {
 
     /**
      * The same lens for the island, with the rainbow edge of {@link Spectral}: the wallpaper is read at 7
-     * points along the refraction displacement and weighed by uSpec7. All round, the spread is 0.2 of the
-     * displacement everywhere with the smooth spectrum; with ClearPDF's corner split it is Kyant's own (the
-     * full displacement times x * y, prism colours), so the fringes sit on the diagonals. Kyant's original
-     * ({@link #LENS}) stays as it is for the tab bar and the controls.
+     * points along the refraction displacement and weighed by uSpec7: 0.2 of the displacement with the smooth
+     * spectrum, or half of it in Kyant's prism colours for ClearPDF colour aberration. Kyant's original
+     * ({@link #LENS}, split by x * y) stays as it is for the tab bar and the controls.
      */
     static final String ISLAND_LENS = String.join("\n",
             LENS_UNIFORMS,
             "uniform float3 uSpec7[7];",  // Spectral.w7
-            "uniform float uCornerSplit;",
+            "uniform float uPrism;",
             Spectral.FUNCTIONS,
             LENS_GEOMETRY,
-            "    float2 disp = d * grad * (uChromatic * specK(0.2, 1.0, p, halfSize));",
+            "    float2 disp = d * grad * (uChromatic * specK(0.2, 0.5));",
             "    if (abs(uChromatic) < 0.001) return content.eval(refracted);",
             "    float jit = specJit(coord);",
             "    half4 color = half4(0.0);",

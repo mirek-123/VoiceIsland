@@ -1,19 +1,19 @@
 package com.mirecek.siriisland;
 
 /**
- * Chromatic aberration for the island's glass, in two styles (Prefs.CORNER_RAINBOW):
+ * Chromatic aberration for the island's glass, in two styles (Prefs.CLEARPDF_ABERRATION). In both the
+ * colours split along the glass's refraction, so the fringe shows wherever the lens bends the picture, and
+ * each channel's weights sum to 1, so a flat white stays white.
  * <ul>
- * <li><b>All round</b> (default): the colour channels are read at a few points along the glass's
- * refraction (red refracting least, blue most) and weighed by a smooth spectrum ({@link #SMOOTH7},
- * {@link #SMOOTH5}), with a per-pixel jitter, so the whole rim shows one even, continuous fringe.</li>
- * <li><b>Corners</b>, as ClearPDF's tab blob shows it (Kyant's RoundedRectRefractionWithDispersion,
- * AndroidLiquidGlass, Apache 2.0): the glass is read along the displacement from red (sample 0) to
- * purple (the last), each sample adding to the channels of its prism colour ({@link #W7},
- * {@link #W5}). The split is scaled by x * y, so it is strongest on the diagonals and gone along the
- * middle of each side, with the colour order flipping from one quadrant to the next.</li>
+ * <li><b>Smooth</b> (default): the channels are read at a few points along the refraction (red refracting
+ * least, blue most) and weighed by a smooth spectrum ({@link #SMOOTH7}, {@link #SMOOTH5}), with a per-pixel
+ * jitter, for one soft, continuous fringe.</li>
+ * <li><b>ClearPDF colour aberration</b>, after ClearPDF's tab blob (Kyant's RoundedRectRefractionWithDispersion,
+ * AndroidLiquidGlass, Apache 2.0): a wider split read from red (sample 0, the full spread) to purple (the
+ * last), each sample adding to the channels of its prism colour ({@link #W7}, {@link #W5}), so the fringe
+ * shows as distinct, vivid bands.</li>
  * </ul>
- * Each channel's weights sum to 1 in both, so a flat white stays white. Pure Java; the shaders take
- * the weights and {@code uCornerSplit} as uniforms and use {@link #FUNCTIONS} for the spread.
+ * Pure Java; the shaders take the weights and {@code uPrism} as uniforms and use {@link #FUNCTIONS}.
  */
 final class Spectral {
     private Spectral() {}
@@ -43,17 +43,17 @@ final class Spectral {
     /** The smooth spectrum over 7 and 5 samples, red at sample 0. */
     static final float[] SMOOTH7 = smooth(7), SMOOTH5 = smooth(5);
 
-    static float[] w7(boolean corners) { return corners ? W7 : SMOOTH7; }
+    static float[] w7(boolean prism) { return prism ? W7 : SMOOTH7; }
 
-    static float[] w5(boolean corners) { return corners ? W5 : SMOOTH5; }
+    static float[] w5(boolean prism) { return prism ? W5 : SMOOTH5; }
 
     /**
      * Where sample {@code i} of {@code n} sits along the spread, without jitter, as the shaders' specT:
-     * all round from -1 (red, refracting least) to +1; corners from +1 (red, the full displacement) to -1.
+     * smooth from -1 (red, refracting least) to +1; prism from +1 (red, the full spread) to -1.
      */
-    static float position(int i, int n, boolean corners) {
+    static float position(int i, int n, boolean prism) {
         float t = -1f + 2f * i / (n - 1);
-        return corners ? -t : t;
+        return prism ? -t : t;
     }
 
     /** r, g, b weight triples of the smooth spectrum for {@code n} samples; each channel's weights sum to 1. */
@@ -75,14 +75,12 @@ final class Spectral {
     static final String UNIFORMS = String.join("\n",
         "uniform float3 uSpec7[7];",   // Spectral.w7
         "uniform float3 uSpec5[5];",   // Spectral.w5
-        "uniform float uCornerSplit;"); // 1: ClearPDF's corner split, 0: the smooth one all round
+        "uniform float uPrism;"); // 1: ClearPDF colour aberration, 0: the smooth one
 
     /**
      * specJit: a per-pixel offset in -0.5..0.5 (interleaved gradient noise) that moves the smooth samples by a
      * fraction of their spacing so the steps don't band. specT: sample {@code i}'s position (see position()).
-     * specK: the spread, {@code allRound} everywhere or {@code corner} times Kyant's x * y over the half size
-     * ({@code p} relative to the glass centre; 0 along the axes, about 0.5 where a round rim meets a diagonal).
-     * Need uCornerSplit declared first.
+     * specK: the spread, {@code soft} (smooth style) or {@code prism} by style. Need uPrism declared first.
      */
     static final String FUNCTIONS = String.join("\n",
         "float specJit(float2 fc) {",
@@ -90,9 +88,9 @@ final class Spectral {
         "}",
         "float specT(int i, float step, float jit) {",
         "    float t = -1.0 + float(i) * step;",
-        "    return mix(t + jit * step, -t, uCornerSplit);",
+        "    return mix(t + jit * step, -t, uPrism);",
         "}",
-        "float specK(float allRound, float corner, float2 p, float2 halfSize) {",
-        "    return mix(allRound, corner * p.x * p.y / (halfSize.x * halfSize.y), uCornerSplit);",
+        "float specK(float soft, float prism) {",
+        "    return mix(soft, prism, uPrism);",
         "}");
 }

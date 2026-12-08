@@ -61,14 +61,14 @@ final class StrandsGlassShader {
         "    float2 fu = lensAt(jellyIn(fc + uOffset + float2(1.0, 0.0)), hs) - u;",
         "    float2 fv = lensAt(jellyIn(fc + uOffset + float2(0.0, 1.0)), hs) - u;",
         "    float fp = max(1.0 / hs.x, 0.5 * max(length(fu), length(fv)));",
-        "    float ca = uDispersion * bend * specK(0.044, 0.45, d0, hs);",
+        "    float ca = uDispersion * bend * specK(0.044, 0.22);",
         "    bool split = abs(ca) > 0.002;",
         "    float jit = specJit(fc);",
         "    float halo = 0.0;",
         "    float3 L = float3(0.0);",
         // Chromatic aberration: the light (5 samples) and the wallpaper (7) are read along the spread of the
-        // refraction and weighed by the spectrum: smooth and even all round, or ClearPDF's prism colours on
-        // the diagonals (Spectral).
+        // refraction and weighed by the spectrum: smooth, or ClearPDF colour aberration's wider prism bands
+        // (Spectral). Either way the fringe follows the refraction.
         "    if (split) {",
         "        for (int i = 0; i < 5; i++) {",
         "            float t = specT(i, 0.5, jit);",
