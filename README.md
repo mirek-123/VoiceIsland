@@ -23,10 +23,16 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
   <img src="docs/images/assistants.png" width="30%" alt="Assistants page">
 </p>
 
+<p align="center">
+  <img src="docs/images/bounce.gif" width="400" alt="Holding and flinging the bubble: it swells, stretches and wobbles back, with a rainbow edge on the diagonals">
+</p>
+
 ## Features
 
 - **Strands light:** a port of React Bits Strands, with 16 colour themes and adjustable shape, light and speed.
 - **Liquid glass:** the bubble bends and blurs the wallpaper behind it in real time (needs Shizuku), and stretches like jelly when you pull it. Without Shizuku it is frosted glass over Android's own blur. Under Glass, **Behind the island** picks Liquid glass, Android blur (blur only, no Shizuku needed) or Off. Five glass kinds (Strands lens, 3D glass, ClearPDF Glass, iOS 27, which goes from Clear to Tinted, and Tab glass, the pressed blob of ClearPDF's sliding tab bar) with sliders for refraction, chromatic aberration, rim, vibrancy, brightness, edge depth and shadow, plus tint and rim colours. Each kind has its own options (Strands: Lens curve, Light inside the glass, Haze; 3D glass: Glass density, Thickness, Reflection; ClearPDF: Lens height, Depth effect, Highlight width; Tab glass: Lens strength, Inner shadow, Glow under). Presets (Default, Apple, Clear, Frosted, Dark, Vivid) set the whole look in one tap, including each kind's options; save, rename and delete your own. Light follows tilt, off by default, moves the island's light as you tilt the phone; its slider sets how far (up to 200 %).
+- **Rainbow edge and bounce, like ClearPDF:** the chromatic aberration splits the rim into prism colours on the diagonals, as on ClearPDF's sliding tab blob, in every glass kind. Holding the bubble swells it, it stretches the way you fling it and wobbles back when you let go (the Bounce slider sets how much). **Open bounce** (off by default) makes it overshoot a little as it grows out of the camera, and **Finger glint** (off by default) puts a soft light under your finger while you drag it.
+- **Edit and share looks:** **Edit look** has every glass setting on one page with a live preview, and saves or updates your presets. Any preset can be shared as a QR code, a link or a short code; scanning the QR with the camera, or **Import look…**, brings it into Voice Island.
 - **Thinking animation:** while the assistant works out an answer, the strands dim and two comets circle the rim.
 - **Assistants:** Xiao Ai, Gemini (its floating panel, not Google Search; tested on MIUI 14 when held on the power button), or any installed app.
 - **Shapes and sound:** iPhone island or iPad/Mac-style orb, and an optional launch sound (four synthesised styles, the Siri chime, or your own file).
@@ -35,6 +41,7 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
   - **Orb (2×2):** a glass orb on your wallpaper that opens your assistant.
   - **Switch (2×1):** turns the island on or off; a slider sets how frosted it is.
   - **Animations:** changing the theme pops the new one in. A slow idle animation is available too, off by default.
+- **Setup guide and error log:** a short guide on first start walks through the accessibility service, Shizuku and your assistant, with a check mark per step (open it again from Setup or Advanced). **Advanced → Error log** keeps the failures the app recovered from, with Copy and Share, to send with a bug report.
 - **Settings in the iOS 27 style:** liquid-glass switches and sliders you can grab and stretch, ClearPDF's glass tab bar, and predictive back with a blur. How the controls feel (lens, press size, stretch, speed, colour split, highlight) is adjustable under Glass.
 
 ## Requirements
@@ -47,7 +54,7 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 ## Install
 
 1. Download the APK from [Releases](../../releases) and install it.
-2. Open Voice Island, go to **Setup** and turn on the accessibility service. If Android greys the service out, open App info → ⋮ → *Allow restricted settings* first.
+2. Open Voice Island: the setup guide turns on the accessibility service (or do it under **Setup**). If Android greys the service out, open App info → ⋮ → *Allow restricted settings* first.
 3. Optional: install Shizuku, start it, and tap **Set up** next to Shizuku.
 4. On HyperOS / MIUI: set Voice Island to **Autostart** and **Battery saver → No restrictions**, so the system doesn't stop it.
 
@@ -69,7 +76,7 @@ unless `app/siri-island.keystore` exists.
 ## Credits
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): React Bits Strands (MIT + Commons Clause),
-Kyant0's AndroidLiquidGlass, Chethan616's ClearPDF, the Shizuku API and AndroidHiddenApiBypass (Apache 2.0).
+Kyant0's AndroidLiquidGlass, Chethan616's ClearPDF, the Shizuku API, AndroidHiddenApiBypass and ZXing (Apache 2.0).
 
 Voice Island is not affiliated with Apple, Xiaomi or Google. Siri and iOS are trademarks of Apple
 Inc.; Xiao Ai is a trademark of Xiaomi; Gemini is a trademark of Google LLC.

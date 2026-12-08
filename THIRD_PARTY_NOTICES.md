@@ -57,3 +57,8 @@ Licensed under the Apache License, Version 2.0.
 
 `org.lsposed.hiddenapibypass:hiddenapibypass`. <https://github.com/LSPosed/AndroidHiddenApiBypass>
 Licensed under the Apache License, Version 2.0.
+
+## ZXing (zxing authors)
+
+`com.google.zxing:core`, used to draw the QR code of a shared look. <https://github.com/zxing/zxing>
+Licensed under the Apache License, Version 2.0.

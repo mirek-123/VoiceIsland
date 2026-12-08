@@ -35,7 +35,8 @@ final class AdvancedPage implements SettingsNav.Page {
                 + "Switch and press feel after Kyant's AndroidLiquidGlass (Apache 2.0).\n"
                 + "Glass tab bar and ClearPDF Glass after Chethan616's ClearPDF (Apache 2.0).\n"
                 + "Shizuku API by RikkaApps (Apache 2.0).\n"
-                + "HiddenApiBypass by LSPosed (Apache 2.0).", 15, Color.WHITE, false);
+                + "HiddenApiBypass by LSPosed (Apache 2.0).\n"
+                + "QR codes by ZXing (Apache 2.0).", 15, Color.WHITE, false);
         ct.setPadding(ui.px(16), ui.px(14), ui.px(16), ui.px(14));
         ct.setLineSpacing(0, 1.2f);
         credits.addView(ct);
