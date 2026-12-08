@@ -168,6 +168,8 @@ final class IslandView extends View {
     private float bounce = 1f;
     /** Open bounce (Prefs.openBounce): 0 the plain ease-out open, 1 a clear overshoot, 2 very springy. */
     private float openBounce;
+    /** ClearPDF's corner rainbow (Prefs.CORNER_RAINBOW) and its press swell / velocity squash (Prefs.BOUNCE_STYLE). */
+    private boolean cornerRainbow, clearPdfBounce = true;
     /** Finger glint on (Prefs.islandGlint) and its fade 0..1: up while the bubble is grabbed, down after the release. */
     private boolean glintOn;
     private float glintAmt;
@@ -357,6 +359,8 @@ final class IslandView extends View {
         cpBody = ClearPdfGlass.bodyAlpha(Prefs.tint(c));
         bounce = Prefs.bounce(c);
         openBounce = Prefs.openBounce(c);
+        cornerRainbow = Prefs.cornerRainbow(c);
+        clearPdfBounce = Prefs.clearPdfBounce(c);
         glintOn = Prefs.islandGlint(c);
         edge = Math.max(0.4f, Prefs.pct(c, Prefs.GLASS_EDGE, 100));
         shadowK = Prefs.pct(c, Prefs.GLASS_SHADOW, 100);
@@ -732,7 +736,7 @@ final class IslandView extends View {
                 grabPointerId = e.getPointerId(e.getActionIndex());
                 if (!reduceMotion) {
                     click[1] += StrandsMotion.CLICK_KICK;
-                    pressX.target = pressY.target = PRESS_SCALE;
+                    if (clearPdfBounce) pressX.target = pressY.target = PRESS_SCALE;
                 }
                 burst = Math.min(1.2f, burst + 0.9f);
                 grabX = e.getX() - unband(jellyX.x);
@@ -820,8 +824,9 @@ final class IslandView extends View {
         pressY.step(dt, W_PRESS, zeta(0.7f));
         // A finger that rests while held has no speed (MOVE events stop, jelly.v keeps the last one).
         boolean resting = grabbed && now - lastMoveMs > STALE_MOVE_MS;
-        velX.target = reduceMotion || resting ? 0f : jellyX.v;
-        velY.target = reduceMotion || resting ? 0f : jellyY.v;
+        boolean noSquash = reduceMotion || resting || !clearPdfBounce;
+        velX.target = noSquash ? 0f : jellyX.v;
+        velY.target = noSquash ? 0f : jellyY.v;
         velX.step(dt, W_VELOCITY, zeta(0.5f));
         velY.step(dt, W_VELOCITY, zeta(0.5f));
         float jx = jellyX.x, jy = jellyY.x;
@@ -1139,8 +1144,9 @@ final class IslandView extends View {
         s.setFloatUniform("uFill", strandsFill);
         s.setFloatUniform("uHaze", strandsHaze);
         s.setFloatUniform("uFrost", frost);
-        s.setFloatUniform("uSpec7", Spectral.W7);
-        s.setFloatUniform("uSpec5", Spectral.W5);
+        s.setFloatUniform("uSpec7", Spectral.w7(cornerRainbow));
+        s.setFloatUniform("uSpec5", Spectral.w5(cornerRainbow));
+        s.setFloatUniform("uCornerSplit", cornerRainbow ? 1f : 0f);
         // Drawn under the canvas jelly matrix: no extra stretch in the shader (drawLive overrides).
         s.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
     }
@@ -1245,7 +1251,6 @@ final class IslandView extends View {
     private void ensureClearPdf() {
         if (cpLens != null) return;
         cpLens = new RuntimeShader(ClearPdfGlass.ISLAND_LENS);
-        cpLens.setFloatUniform("uSpec7", Spectral.W7);
         cpHighlight = new RuntimeShader(ClearPdfGlass.HIGHLIGHT);
         cpVibrancy = RenderEffect.createColorFilterEffect(
                 new android.graphics.ColorMatrixColorFilter(ClearPdfGlass.vibrancyMatrix()));
@@ -1270,6 +1275,8 @@ final class IslandView extends View {
             cpLens.setFloatUniform("uRefractionAmount",
                     ClearPdfGlass.refractionAmount(h, Math.min(1.8f, refraction * (1f + 0.5f * stretch))));
             cpLens.setFloatUniform("uDepthEffect", cpdfDepth);
+            cpLens.setFloatUniform("uSpec7", Spectral.w7(cornerRainbow));
+            cpLens.setFloatUniform("uCornerSplit", cornerRainbow ? 1f : 0f);
             cpLens.setFloatUniform("uChromatic", ClearPdfGlass.CHROMATIC_ABERRATION * dispersion * (1f + 1.5f * stretch));
             if (jellyOn) cpLens.setFloatUniform("uJelly", jellyA, jellyB, jellyTx, jellyTy);
             else cpLens.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);
@@ -1353,6 +1360,8 @@ final class IslandView extends View {
             cpLens.setFloatUniform("uRefractionAmount",
                     h * ClearPdfGlass.TAB_LENS_AMOUNT * Math.min(1.8f, refraction * (1f + 0.5f * stretch)) * tabLens);
             cpLens.setFloatUniform("uDepthEffect", 0f);
+            cpLens.setFloatUniform("uSpec7", Spectral.w7(cornerRainbow));
+            cpLens.setFloatUniform("uCornerSplit", cornerRainbow ? 1f : 0f);
             cpLens.setFloatUniform("uChromatic", dispersion * (1f + 1.5f * stretch));
             if (jellyOn) cpLens.setFloatUniform("uJelly", jellyA, jellyB, jellyTx, jellyTy);
             else cpLens.setFloatUniform("uJelly", 1f, 1f, 0f, 0f);

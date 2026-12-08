@@ -19,6 +19,7 @@ final class GlassPage implements SettingsNav.Page {
     private final View root;
     private final Ui.Choice kind;
     private final Ui.Choice mode;
+    private final Ui.Choice bounceStyle;
     private final TextView note;
     private final LinearLayout presetsHolder;
     private final TextView presetsLabel;
@@ -92,8 +93,9 @@ final class GlassPage implements SettingsNav.Page {
         ui.add(lens, GlassRows.slider(ui, Prefs.GLASS_REFRACTION, a::previewQuietly));
         ui.add(lens, GlassRows.slider(ui, Prefs.GLASS_DISPERSION, a::previewQuietly));
         ui.add(lens, GlassRows.slider(ui, Prefs.GLASS_RIM, a::previewQuietly));
+        ui.add(lens, ui.switchRow("Corner rainbow (ClearPDF)", Prefs.CORNER_RAINBOW, false));
         ui.add(lens, ui.switchRow("React to stretch", Prefs.STRETCH_REACT, true));
-        ui.footnote(col, "Refraction bends the light around the rim; chromatic aberration splits it into a rainbow edge. With React to stretch on, pulling the bubble tilts the strands toward your finger and makes the rim catch more light.");
+        ui.footnote(col, "Refraction bends the light around the rim; chromatic aberration splits it into a rainbow edge, evenly all round. Corner rainbow puts it only on the four diagonals in sharp prism colours, as on ClearPDF's tab bar. With React to stretch on, pulling the bubble tilts the strands toward your finger and makes the rim catch more light.");
         LinearLayout look = ui.section(col, "Glass body");
         ui.add(look, GlassRows.slider(ui, Prefs.GLASS_VIBRANCY, a::previewQuietly));
         ui.add(look, GlassRows.slider(ui, Prefs.GLASS_BRIGHTNESS, a::previewQuietly));
@@ -101,11 +103,15 @@ final class GlassPage implements SettingsNav.Page {
         ui.add(look, GlassRows.slider(ui, Prefs.GLASS_SHADOW, a::previewQuietly));
         ui.footnote(col, "Vibrancy and brightness change the wallpaper seen through the glass. Edge depth is how wide the bent band around the rim is. Shadow is the soft shadow under the bubble.");
         LinearLayout motion = ui.section(col, "Motion");
+        bounceStyle = ui.segmented(Prefs.BOUNCE_STYLE,
+                new String[]{Prefs.BOUNCE_CLASSIC, Prefs.BOUNCE_CLEARPDF}, new String[]{"Original", "ClearPDF"},
+                Prefs.get(a).getString(Prefs.BOUNCE_STYLE, Prefs.BOUNCE_CLEARPDF));
+        motion.addView(bounceStyle.view());
         ui.add(motion, GlassRows.slider(ui, Prefs.BOUNCE, () -> a.header().island.jiggle()));
         ui.add(motion, ui.sliderRow("Open bounce", Prefs.OPEN_BOUNCE, 0, 200, 0,
                 v -> v == 0 ? "Off" : v + " %", () -> a.header().island.replayOpen()));
         ui.add(motion, ui.switchRow("Finger glint", Prefs.ISLAND_GLINT, false));
-        ui.footnote(col, "How much the bubble and the buttons wobble when they spring back. None stops without any wobble; higher is springier. Open bounce makes the bubble grow a little past its size when it opens out of the camera and settle back; let go of the slider to see it on the preview. Finger glint adds a soft light under your finger while you drag the bubble. Both are off by default and stay off while Remove animations is on.");
+        ui.footnote(col, "Original bounce: the bubble stretches as you pull it and wobbles back. ClearPDF also swells it while you hold it and stretches it the way you fling it. Bounce sets how much it wobbles; None stops without any wobble. Open bounce makes the bubble grow a little past its size when it opens out of the camera and settle back; let go of the slider to see it on the preview. Finger glint adds a soft light under your finger while you drag the bubble. Both are off by default and stay off while Remove animations is on.");
         LinearLayout ctrl = ui.section(col, "Switches, sliders and tabs");
         ui.add(ctrl, ui.sliderRow("Lens refraction", Prefs.CTRL_LENS, 0, 200, 100,
                 v -> v == 0 ? "Flat" : v + " %", null));
@@ -146,7 +152,7 @@ final class GlassPage implements SettingsNav.Page {
         android.graphics.Bitmap art = a.header().artWallpaper();
         // The cards depend on the saved presets, the wallpaper and what the island looks like around the glass.
         String sig = savedJson + "|" + (wall == null ? 0 : wall.getGenerationId())
-                + "|" + Prefs.theme(a).id + "|" + Prefs.orb(a) + "|" + Prefs.night(a);
+                + "|" + Prefs.theme(a).id + "|" + Prefs.orb(a) + "|" + Prefs.night(a) + "|" + Prefs.cornerRainbow(a);
         GlassPresets.Preset now = GlassPresets.match(PresetStore.current(a), saved);
         if (!sig.equals(presetSig)) {
             presetSig = sig;
@@ -256,6 +262,7 @@ final class GlassPage implements SettingsNav.Page {
         refreshTypeOptions();
         kind.select(Prefs.glassKind(a));
         mode.select(Prefs.glassMode(a));
+        bounceStyle.select(Prefs.clearPdfBounce(a) ? Prefs.BOUNCE_CLEARPDF : Prefs.BOUNCE_CLASSIC);
         String s;
         String m = Prefs.glassMode(a);
         boolean androidBlur = a.getSystemService(android.view.WindowManager.class).isCrossWindowBlurEnabled();

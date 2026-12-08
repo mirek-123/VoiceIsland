@@ -256,6 +256,22 @@ final class Prefs {
     /** Open bounce 0 (none) .. 1 (a clear overshoot) .. 2 (very springy); 0 under Reduce Motion. */
     static float openBounce(Context c) { return reduceMotion(c) ? 0f : get(c).getInt(OPEN_BOUNCE, 0) / 100f; }
 
+    /** ClearPDF's corner rainbow (prism fringes on the diagonals) instead of the even one all round (not part of a glass preset). */
+    static final String CORNER_RAINBOW = "corner_rainbow";
+
+    static boolean cornerRainbow(Context c) { return get(c).getBoolean(CORNER_RAINBOW, false); }
+
+    /** How the bubble springs when held and let go (not part of a glass preset). */
+    static final String BOUNCE_STYLE = "bounce_style";
+    /** The jelly pull and its release spring only, as before 1.59. */
+    static final String BOUNCE_CLASSIC = "classic";
+    /** Plus ClearPDF's press swell and velocity squash. */
+    static final String BOUNCE_CLEARPDF = "clearpdf";
+
+    static boolean clearPdfBounce(Context c) {
+        return BOUNCE_CLEARPDF.equals(get(c).getString(BOUNCE_STYLE, BOUNCE_CLEARPDF));
+    }
+
     /** Bubble glass extras (percent; 100 = the look before these settings existed, brightness 0). */
     static final String GLASS_VIBRANCY = "glass_vibrancy";
     static final String GLASS_BRIGHTNESS = "glass_brightness";

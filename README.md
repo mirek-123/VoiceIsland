@@ -24,14 +24,14 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 </p>
 
 <p align="center">
-  <img src="docs/images/bounce.gif" width="400" alt="Holding and flinging the bubble: it swells, stretches and wobbles back, with a rainbow edge on the diagonals">
+  <img src="docs/images/bounce.gif" width="400" alt="Holding and flinging the bubble: it swells, stretches and wobbles back, with a rainbow edge">
 </p>
 
 ## Features
 
 - **Strands light:** a port of React Bits Strands, with 16 colour themes and adjustable shape, light and speed.
 - **Liquid glass:** the bubble bends and blurs the wallpaper behind it in real time (needs Shizuku), and stretches like jelly when you pull it. Without Shizuku it is frosted glass over Android's own blur. Under Glass, **Behind the island** picks Liquid glass, Android blur (blur only, no Shizuku needed) or Off. Five glass kinds (Strands lens, 3D glass, ClearPDF Glass, iOS 27, which goes from Clear to Tinted, and Tab glass, the pressed blob of ClearPDF's sliding tab bar) with sliders for refraction, chromatic aberration, rim, vibrancy, brightness, edge depth and shadow, plus tint and rim colours. Each kind has its own options (Strands: Lens curve, Light inside the glass, Haze; 3D glass: Glass density, Thickness, Reflection; ClearPDF: Lens height, Depth effect, Highlight width; Tab glass: Lens strength, Inner shadow, Glow under). Presets (Default, Apple, Clear, Frosted, Dark, Vivid) set the whole look in one tap, including each kind's options; save, rename and delete your own. Light follows tilt, off by default, moves the island's light as you tilt the phone; its slider sets how far (up to 200 %).
-- **Rainbow edge and bounce, like ClearPDF:** the chromatic aberration splits the rim into prism colours on the diagonals, as on ClearPDF's sliding tab blob, in every glass kind. Holding the bubble swells it, it stretches the way you fling it and wobbles back when you let go (the Bounce slider sets how much). **Open bounce** (off by default) makes it overshoot a little as it grows out of the camera, and **Finger glint** (off by default) puts a soft light under your finger while you drag it.
+- **Rainbow edge and bounce:** the chromatic aberration splits the rim into an even rainbow fringe all round; **Corner rainbow (ClearPDF)** puts it only on the diagonals in sharp prism colours, as on ClearPDF's sliding tab blob, in every glass kind. **Bounce style** picks Original (the bubble stretches as you pull it and wobbles back) or ClearPDF (it also swells while you hold it and stretches the way you fling it); the Bounce slider sets how much it wobbles. **Open bounce** (off by default) makes it overshoot a little as it grows out of the camera, and **Finger glint** (off by default) puts a soft light under your finger while you drag it.
 - **Edit and share looks:** **Edit look** has every glass setting on one page with a live preview, and saves or updates your presets. Any preset can be shared as a QR code, a link or a short code; scanning the QR with the camera, or **Import look…**, brings it into Voice Island.
 - **Thinking animation:** while the assistant works out an answer, the strands dim and two comets circle the rim.
 - **Assistants:** Xiao Ai, Gemini (its floating panel, not Google Search; tested on MIUI 14 when held on the power button), or any installed app.

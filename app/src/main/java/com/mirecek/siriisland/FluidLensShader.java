@@ -89,17 +89,18 @@ final class FluidLensShader {
         "    float outline = length(float2(max(abs(ip.x - hs.x) - (hs.x - rr), 0.0), ip.y - hs.y)) - rr;",
         "    float rho = clamp(1.0 + outline / rr, 0.0, 1.0);",
         "    float bend = clamp(1.0 - abs(n.z), 0.0, 1.0);",
-        // Chromatic aberration (ClearPDF / Kyant): the exit ray's index of refraction is spread around uIor,
-        // red at one end and purple at the other, by x * y so the fringes sit on the diagonals; the wallpaper
-        // and the light are read at 5 points and weighed by the prism colours.
-        "    float spread = 0.7 * uDispersion * specCorner(ip - hs, hs);",
+        // Chromatic aberration: the exit ray's index of refraction is spread around uIor, red at one end and
+        // blue/purple at the other, evenly all round or on the diagonals (Spectral); the wallpaper and the light
+        // are read at 5 points and weighed by the spectrum.
+        "    float spread = uDispersion * specK(0.16, 0.7, ip - hs, hs);",
         "    bool split = escaped > 0.5 && abs(spread) > 0.003 && abs(n.z) < 0.97;",
         "    float3 bg = float3(0.0);",
         "    float halo = 0.0;",
         "    float3 L = float3(0.0);",
         "    if (split) {",
+        "        float jit = specJit(fc);",
         "        for (int i = 0; i < 5; i++) {",
-        "            float2 li = landAt(q, inside, exitN, uIor + spread * (1.0 - float(i) * 0.5), land);",
+        "            float2 li = landAt(q, inside, exitN, uIor + spread * specT(i, 0.5, jit), land);",
         "            if (uHasBackdrop > 0.5) bg += float3(content.eval(jellyOut(hs + li) - uOffset).rgb) * uSpec5[i];",
         "            float h2;",
         "            L += sceneLight(float2(li.x, -li.y) / hs.x, 1.0 / hs.x, bend, level, h2) * uSpec5[i];",

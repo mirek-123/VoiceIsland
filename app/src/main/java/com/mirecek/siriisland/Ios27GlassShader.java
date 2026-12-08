@@ -66,13 +66,14 @@ final class Ios27GlassShader {
         "    float ribbon = exp(-ry * ry) * (1.0 - 0.8 * smoothstep(0.6, 0.95, s));",
         "    col *= mix(ribbon, 1.0, uThink);",
         "    float3 bg = float3(0.0);",
-        // Chromatic aberration in the rim band (ClearPDF / Kyant): the displacement is spread by x * y, so the
-        // fringes sit on the diagonals, red at one end and purple at the other, 5 samples.
+        // Chromatic aberration in the rim band: the displacement is spread evenly all round or on the
+        // diagonals (Spectral), 5 samples weighed by the spectrum.
         "    if (uHasBackdrop > 0.5) {",
-        "        float cc = 2.0 * uDispersion * specCorner(p, hs);",
+        "        float cc = uDispersion * specK(0.45, 2.0, p, hs);",
         "        if (D > 0.5 && abs(cc) > 0.002) {",
+        "            float jit = specJit(fc);",
         "            for (int i = 0; i < 5; i++) {",
-        "                float t = 1.0 - float(i) * 0.5;",
+        "                float t = specT(i, 0.5, jit);",
         "                float2 qi = p / " + MAGNIFY + " + nrm * (D * (1.0 + cc * t));",
         "                bg += float3(content.eval(jellyOut(hs + qi) - uOffset).rgb) * uSpec5[i];",
         "            }",
