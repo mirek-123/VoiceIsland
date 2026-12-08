@@ -148,4 +148,40 @@ public class StrandsMotionTest {
         // Springs that never overshot stay that way at any strength.
         assertEquals(1f, StrandsMotion.bounceZeta(1f, 2f), 0f);
     }
+
+    private static float openPeak(float bounce) {
+        float peak = 0f;
+        for (int i = 0; i <= 1000; i++) peak = Math.max(peak, StrandsMotion.openSpring(i / 1000f, bounce));
+        return peak - 1f;
+    }
+
+    @Test
+    public void openSpringStartsAtZeroEndsExactlyAtOneAndOvershootsAsAsked() {
+        for (float b : new float[]{0.05f, 0.5f, 1f, 1.5f, 2f}) {
+            assertEquals(0f, StrandsMotion.openSpring(0f, b), 0f);
+            assertEquals(1f, StrandsMotion.openSpring(1f, b), 0f);
+            assertEquals("bounce " + b, StrandsMotion.openOvershoot(b), openPeak(b), 0.015f);
+        }
+        // 100 % is the clear but tasteful 6-8 % overshoot; more bounce overshoots more.
+        assertTrue(openPeak(1f) > 0.06f && openPeak(1f) < 0.08f);
+        assertTrue(openPeak(2f) > openPeak(1f) + 0.05f);
+    }
+
+    @Test
+    public void openSpringSwingsBackUnderFullSizeOnlyWhenVerySpringy() {
+        float low = 1f;
+        for (int i = 400; i < 1000; i++) low = Math.min(low, StrandsMotion.openSpring(i / 1000f, 1f));
+        assertTrue("100 % settles from above, never under 0.99: " + low, low > 0.99f);
+        float low2 = 1f;
+        for (int i = 400; i < 1000; i++) low2 = Math.min(low2, StrandsMotion.openSpring(i / 1000f, 2f));
+        assertTrue("200 % swings back under full size: " + low2, low2 < 0.99f);
+    }
+
+    @Test
+    public void openHeightIsContinuousAtFullSizeAndKeepsGrowingPastIt() {
+        assertEquals(1f, StrandsMotion.heightMorph(1f), 0f);
+        assertEquals(StrandsMotion.heightMorph(0.999f), StrandsMotion.heightMorph(1.001f), 0.001f);
+        assertEquals(0.5f, StrandsMotion.heightMorph(0.5f), 1e-6f);
+        assertTrue(StrandsMotion.heightMorph(1.07f) > 1.04f);
+    }
 }

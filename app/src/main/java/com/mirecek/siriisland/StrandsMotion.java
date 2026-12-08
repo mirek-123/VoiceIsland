@@ -29,6 +29,55 @@ final class StrandsMotion {
 
     static final long MORPH_OPEN_MS = 350;
     static final long MORPH_CLOSE_MS = 160;
+
+    /** Peak overshoot of the open at Open bounce 100 % (a clear but tasteful 7 %), and the extra per further 100 %. */
+    static final float OPEN_OVERSHOOT = 0.07f;
+    static final float OPEN_OVERSHOOT_EXTRA = 0.08f;
+
+    /** Peak overshoot of the open past full size, as a fraction, at Open bounce {@code bounce} (0..2). */
+    static float openOvershoot(float bounce) {
+        float b = Math.max(0f, Math.min(2f, bounce));
+        return b <= 1f ? OPEN_OVERSHOOT * b : OPEN_OVERSHOOT + OPEN_OVERSHOOT_EXTRA * (b - 1f);
+    }
+
+    /** Opening takes longer the more it springs, so the settle stays visible: 1 x at none, 1.5 x at 100 %, 2 x at 200 %. */
+    static long openMs(float bounce) {
+        return Math.round(MORPH_OPEN_MS * (1f + 0.5f * Math.max(0f, Math.min(2f, bounce))));
+    }
+
+    /**
+     * Open progress at time {@code t} (0..1 of {@link #openMs}) for Open bounce {@code bounce} above 0: an
+     * under-damped spring from rest to 1 whose damping ratio gives {@link #openOvershoot} (one swing past full
+     * size, then it settles; around 200 % an undershoot follows). Exactly 0 at t = 0 and exactly 1 at t = 1.
+     */
+    static float openSpring(float t, float bounce) {
+        if (t <= 0f) return 0f;
+        if (t >= 1f) return 1f;
+        float b = Math.max(0f, Math.min(2f, bounce));
+        double ln = Math.log(Math.max(1e-4, openOvershoot(b)));
+        double zeta = -ln / Math.sqrt(Math.PI * Math.PI + ln * ln);
+        // Natural frequency in rad per unit of t: quicker at higher bounce so more swings fit.
+        double w = 7.4 + 2.8 * Math.max(0.0, Math.min(1.0, b - 1.0));
+        double wd = w * Math.sqrt(1.0 - zeta * zeta);
+        double c2 = -zeta * w / wd;
+        double d = Math.exp(-zeta * w * t) * (-Math.cos(wd * t) + c2 * Math.sin(wd * t));
+        double end = Math.exp(-zeta * w) * (-Math.cos(wd) + c2 * Math.sin(wd));
+        // The tail left at t = 1 (under 1 %) is spread along the curve so it ends exactly on 1.
+        return (float) (1.0 + d - end * t);
+    }
+
+    /**
+     * Height share of the open: the smoothstep of {@code progress} (width leads), then past full size it
+     * grows with {@code progress} but eases in over the first 4 %, so the height has no kink at the top.
+     */
+    static float heightMorph(float progress) {
+        if (progress <= 0f) return 0f;
+        if (progress < 1f) return progress * progress * (3f - 2f * progress);
+        float e = progress - 1f;
+        float k = Math.min(1f, e / 0.04f);
+        return 1f + e * k * k * (3f - 2f * k);
+    }
+
     /** Strands' intro starts at this morph progress and runs this long (ease-out cubic); fade-out on close. */
     static final float INTRO_START = 0.6f;
     static final long INTRO_MS = 800;

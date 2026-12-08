@@ -100,7 +100,10 @@ final class GlassPage implements SettingsNav.Page {
         LinearLayout motion = ui.section(col, "Motion");
         ui.add(motion, ui.sliderRow("Bounce", Prefs.BOUNCE, 0, 200, 100,
                 v -> v == 0 ? "None" : v == 100 ? "Default" : v + " %", () -> a.header().island.jiggle()));
-        ui.footnote(col, "How much the bubble and the buttons wobble when they spring back. None stops without any wobble; higher is springier. Let go of the slider to see it on the preview.");
+        ui.add(motion, ui.sliderRow("Open bounce", Prefs.OPEN_BOUNCE, 0, 200, 0,
+                v -> v == 0 ? "Off" : v + " %", () -> a.header().island.replayOpen()));
+        ui.add(motion, ui.switchRow("Finger glint", Prefs.ISLAND_GLINT, false));
+        ui.footnote(col, "How much the bubble and the buttons wobble when they spring back. None stops without any wobble; higher is springier. Open bounce makes the bubble grow a little past its size when it opens out of the camera and settle back; let go of the slider to see it on the preview. Finger glint adds a soft light under your finger while you drag the bubble. Both are off by default and stay off while Remove animations is on.");
         LinearLayout ctrl = ui.section(col, "Switches, sliders and tabs");
         ui.add(ctrl, ui.sliderRow("Lens refraction", Prefs.CTRL_LENS, 0, 200, 100,
                 v -> v == 0 ? "Flat" : v + " %", null));

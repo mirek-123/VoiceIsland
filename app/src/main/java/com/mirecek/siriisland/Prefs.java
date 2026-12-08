@@ -241,6 +241,17 @@ final class Prefs {
     /** Bounce strength 0 (none) .. 1 (original) .. 2 (very springy). */
     static float bounce(Context c) { return get(c).getInt(BOUNCE, 100) / 100f; }
 
+    /** Soft glint under the finger while the island is dragged (not part of a glass preset). */
+    static final String ISLAND_GLINT = "island_glint";
+    /** Overshoot of the opening out of the camera, 0..200 % (0 = no overshoot; not part of a glass preset). */
+    static final String OPEN_BOUNCE = "open_bounce_percent";
+
+    /** Finger glint on; off under Reduce Motion. */
+    static boolean islandGlint(Context c) { return get(c).getBoolean(ISLAND_GLINT, false) && !reduceMotion(c); }
+
+    /** Open bounce 0 (none) .. 1 (a clear overshoot) .. 2 (very springy); 0 under Reduce Motion. */
+    static float openBounce(Context c) { return reduceMotion(c) ? 0f : get(c).getInt(OPEN_BOUNCE, 0) / 100f; }
+
     /** Bubble glass extras (percent; 100 = the look before these settings existed, brightness 0). */
     static final String GLASS_VIBRANCY = "glass_vibrancy";
     static final String GLASS_BRIGHTNESS = "glass_brightness";

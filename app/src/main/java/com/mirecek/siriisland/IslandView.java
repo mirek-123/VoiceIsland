@@ -166,6 +166,24 @@ final class IslandView extends View {
     private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Bounce strength (Prefs.bounce): 0 no jiggle, 1 the original spring, 2 very springy. */
     private float bounce = 1f;
+    /** Open bounce (Prefs.openBounce): 0 the plain ease-out open, 1 a clear overshoot, 2 very springy. */
+    private float openBounce;
+    /** Finger glint on (Prefs.islandGlint) and its fade 0..1: up while the bubble is grabbed, down after the release. */
+    private boolean glintOn;
+    private float glintAmt;
+    private static final long GLINT_IN_MS = 150;
+    private static final long GLINT_OUT_MS = 250;
+    /** The glint's peak white (30 %) and radius (1.1 x the island's height), after the light under the tab blob. */
+    private static final float GLINT_ALPHA = 0.30f;
+    private static final float GLINT_RADIUS = 1.1f;
+    /** The rim nearest the finger brightens by this white (50 %) within 0.9 x the island's height. */
+    private static final float GLINT_RIM_ALPHA = 0.5f;
+    private static final float GLINT_RIM_RADIUS = 0.9f;
+    private static final float GLINT_RIM_WIDTH_DP = 3f;
+    private final Paint glintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glintRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix glintMatrix = new Matrix();
+    private android.graphics.RadialGradient glintShader, glintRimShader;
     private float cpBody = ClearPdfGlass.bodyAlpha(0f);
     private boolean reduceMotion;
     private float frost;
@@ -335,6 +353,8 @@ final class IslandView extends View {
         ios27ForcedFrost = Prefs.highContrastText(c);
         cpBody = ClearPdfGlass.bodyAlpha(Prefs.tint(c));
         bounce = Prefs.bounce(c);
+        openBounce = Prefs.openBounce(c);
+        glintOn = Prefs.islandGlint(c);
         edge = Math.max(0.4f, Prefs.pct(c, Prefs.GLASS_EDGE, 100));
         shadowK = Prefs.pct(c, Prefs.GLASS_SHADOW, 100);
         float vibrancy = Prefs.pct(c, Prefs.GLASS_VIBRANCY, 100);
@@ -480,13 +500,33 @@ final class IslandView extends View {
 
     void setLevelSource(LevelSource source) { levelSource = source; }
 
-    /** Grow out of the camera (no bounce), then Strands' intro once the morph is 60 % done. */
+    /** Settings preview: the bubble goes back into the camera and opens again, to show Open bounce. */
+    void replayOpen() {
+        if (grabbed || lastH <= 0f || reduceMotion || holeD <= 0f) return;
+        cancelPostedIntroDone();
+        cancel(morphAnim);
+        progress = 0f;
+        intro = 0f;
+        introMs = 0;
+        introDone = null;
+        open();
+    }
+
+    /**
+     * Grow out of the camera, then Strands' intro once the morph is 60 % done. With Open bounce above 0 the
+     * morph springs past full size and settles (the size overshoots, every fade stays clamped).
+     */
     void open() {
         cancelPostedIntroDone();
         introDone = null;
         introMs = 0;
         introPending = true;
-        animateMorph(1f, StrandsMotion.MORPH_OPEN_MS, EASE_OUT, null);
+        if (openBounce > 0f && !reduceMotion) {
+            float b = openBounce;
+            animateMorph(1f, StrandsMotion.openMs(b), t -> StrandsMotion.openSpring(t, b), null);
+        } else {
+            animateMorph(1f, StrandsMotion.MORPH_OPEN_MS, EASE_OUT, null);
+        }
         invalidate();
     }
 
@@ -841,6 +881,11 @@ final class IslandView extends View {
         lean[1] += (ly - lean[1]) * k;
         burst *= (float) Math.exp(-dt / BURST_TAU_S);
         hover += ((grabbed ? 1f : 0f) - hover) * (1f - (float) Math.exp(-dt / (grabbed && hover < 1f ? 0.25f : 0.6f)));
+        if (glintOn) {
+            glintAmt = clamp(glintAmt + dt * 1000f / (grabbed ? GLINT_IN_MS : -GLINT_OUT_MS), 0f, 1f);
+        } else {
+            glintAmt = 0f;
+        }
         float boost = 0.18f * hover + burst + 0.3f * stretch;
         motion.step(dt, strands ? voice * reaction : voice, thinking, reduceMotion, sEnergy, sSpeed, boost);
         motion.motion(motionVec);
@@ -883,7 +928,7 @@ final class IslandView extends View {
 
         // Width leads height slightly so the hole stretches into a capsule before it drops down.
         float pw = progress;
-        float ph = progress < 1f ? progress * progress * (3f - 2f * progress) : progress;
+        float ph = StrandsMotion.heightMorph(progress);
         float w = lerp(holeD, expandedW, pw);
         float h = lerp(holeD, expandedH, ph);
         if (w < h) w = h;
@@ -941,6 +986,7 @@ final class IslandView extends View {
             solidPaint.setShader(solid);
             canvas.drawPath(path, solidPaint);
         }
+        if (glintAmt > 0.002f) drawGlint(canvas, h);
         if (ios27Look) drawDarkEdge(canvas);
         drawCameraPatch(canvas);
         drawBloom(canvas, left, top, w, h, n);
@@ -1338,6 +1384,55 @@ final class IslandView extends View {
         canvas.drawPath(path, cpLightPaint);
 
         drawRimHighlight(canvas, left, top, w, h, Math.max(1f, ClearPdfGlass.HIGHLIGHT_WIDTH_DP * dp * h / (ClearPdfGlass.TAB_BLOB_DP * dp)));
+    }
+
+    private void ensureGlint() {
+        if (glintShader != null) return;
+        glintShader = new android.graphics.RadialGradient(0f, 0f, 1f,
+                new int[]{whiteAlpha(GLINT_ALPHA), whiteAlpha(GLINT_ALPHA * 0.45f), 0x00FFFFFF},
+                new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+        glintRimShader = new android.graphics.RadialGradient(0f, 0f, 1f,
+                new int[]{whiteAlpha(GLINT_RIM_ALPHA), whiteAlpha(GLINT_RIM_ALPHA * 0.4f), 0x00FFFFFF},
+                new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP);
+        glintPaint.setShader(glintShader);
+        glintRimPaint.setShader(glintRimShader);
+        glintRimPaint.setStyle(Paint.Style.STROKE);
+        glintRimPaint.setStrokeWidth(GLINT_RIM_WIDTH_DP * dp);
+    }
+
+    private static int whiteAlpha(float a) { return Color.argb(Math.round(255 * a), 255, 255, 255); }
+
+    /**
+     * Finger glint: a soft white light centred on the finger, clipped to the island, with the rim nearest
+     * the finger brightened. Drawn over any glass type, under the jelly matrix, so the finger goes back
+     * through the jelly inverse like the iOS 27 touch light.
+     */
+    private void drawGlint(Canvas canvas, float h) {
+        ensureGlint();
+        float tx = touchPt[0], ty = touchPt[1];
+        if (jellyOn) {
+            tmpPt[0] = tx;
+            tmpPt[1] = ty;
+            jellyInverse.mapPoints(tmpPt);
+            tx = tmpPt[0];
+            ty = tmpPt[1];
+        }
+        int alpha = Math.round(255 * glintAmt * glintAmt * (3f - 2f * glintAmt));
+        canvas.save();
+        canvas.clipPath(path);
+        float r = GLINT_RADIUS * h;
+        glintMatrix.setScale(r, r);
+        glintMatrix.postTranslate(tx, ty);
+        glintShader.setLocalMatrix(glintMatrix);
+        glintPaint.setAlpha(alpha);
+        canvas.drawPath(path, glintPaint);
+        float rr = GLINT_RIM_RADIUS * h;
+        glintMatrix.setScale(rr, rr);
+        glintMatrix.postTranslate(tx, ty);
+        glintRimShader.setLocalMatrix(glintMatrix);
+        glintRimPaint.setAlpha(alpha);
+        canvas.drawPath(path, glintRimPaint);
+        canvas.restore();
     }
 
     /** The soft light under the blob (white 15 %, radius 1.5 x the island's height), around the island. */
