@@ -173,9 +173,12 @@ final class IslandView extends View {
     private float glintAmt;
     private static final long GLINT_IN_MS = 150;
     private static final long GLINT_OUT_MS = 250;
-    /** The glint's peak white (30 %) and radius (1.1 x the island's height), after the light under the tab blob. */
-    private static final float GLINT_ALPHA = 0.30f;
-    private static final float GLINT_RADIUS = 1.1f;
+    /**
+     * The glint's peak light (25 %, added, so the glass brightens under the finger without turning milky)
+     * and radius (0.55 x the island's height: a spot under the finger, not a wash over the island).
+     */
+    private static final float GLINT_ALPHA = 0.25f;
+    private static final float GLINT_RADIUS = 0.55f;
     /** The rim nearest the finger brightens by this white (50 %) within 0.9 x the island's height. */
     private static final float GLINT_RIM_ALPHA = 0.5f;
     private static final float GLINT_RIM_RADIUS = 0.9f;
@@ -1227,7 +1230,9 @@ final class IslandView extends View {
     }
 
     private void recordBackdrop() {
-        if (!backdropDirty) return;
+        // The renderer frees a node's display list once a frame goes by without drawing it (the bubble
+        // back in the camera, the preview hidden behind the setup guide), so record again then too.
+        if (!backdropDirty && glassNode.hasDisplayList()) return;
         int cw = backdropRect.width(), ch = backdropRect.height();
         glassNode.setPosition(backdropRect);
         RecordingCanvas rc = glassNode.beginRecording(cw, ch);
@@ -1395,6 +1400,7 @@ final class IslandView extends View {
                 new int[]{whiteAlpha(GLINT_RIM_ALPHA), whiteAlpha(GLINT_RIM_ALPHA * 0.4f), 0x00FFFFFF},
                 new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP);
         glintPaint.setShader(glintShader);
+        glintPaint.setBlendMode(BlendMode.PLUS);
         glintRimPaint.setShader(glintRimShader);
         glintRimPaint.setStyle(Paint.Style.STROKE);
         glintRimPaint.setStrokeWidth(GLINT_RIM_WIDTH_DP * dp);
