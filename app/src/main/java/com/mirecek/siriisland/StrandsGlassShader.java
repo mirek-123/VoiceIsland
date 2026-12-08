@@ -62,14 +62,16 @@ final class StrandsGlassShader {
         "    float2 fv = lensAt(jellyIn(fc + uOffset + float2(0.0, 1.0)), hs) - u;",
         "    float fp = max(1.0 / hs.x, 0.5 * max(length(fu), length(fv)));",
         "    float ca = uDispersion * bend * specK(0.044, 0.22);",
-        "    bool split = abs(ca) > 0.002;",
+        // Split only where the colours land at least ~1 px apart: elsewhere the extra reads show nothing.
+        "    bool split = abs(ca) * rho * hs.x > 0.75;",
         "    float jit = specJit(fc);",
         "    float halo = 0.0;",
         "    float3 L = float3(0.0);",
-        // Chromatic aberration: the light (5 samples) and the wallpaper (7) are read along the spread of the
-        // refraction and weighed by the spectrum: smooth, or ClearPDF colour aberration's wider prism bands
-        // (Spectral). Either way the fringe follows the refraction.
-        "    if (split) {",
+        // Chromatic aberration: the wallpaper (7 samples) is read along the spread of the refraction and weighed
+        // by the spectrum: smooth, or ClearPDF colour aberration's prism bands (Spectral). The smooth style also
+        // splits the strands light (5 samples); ClearPDF splits only what is behind the glass, as ClearPDF does,
+        // so the ribbon stays clean and the costly light is drawn once.
+        "    if (split && uPrism < 0.5) {",
         "        for (int i = 0; i < 5; i++) {",
         "            float t = specT(i, 0.5, jit);",
         "            float b2;",
