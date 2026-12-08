@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Toast;
@@ -98,6 +99,7 @@ public final class MainActivity extends Activity {
         mainPage = new MainPage(this);
         nav.setRoot(mainPage);
         if (firstStart) main.post(this::openSetupGuide);
+        openLink(getIntent());
 
         Shizuku.addRequestPermissionResultListener(permissionListener);
         Shizuku.addBinderReceivedListenerSticky(binderListener);
@@ -155,6 +157,7 @@ public final class MainActivity extends Activity {
         } else {
             titleBar.addView(ui.navBar(getString(R.string.app_name), top.title(), () -> nav.pop()));
             header.animateCollapse(1f);
+            if (top == glassPage) glassPage.resync(); // the editor may have changed settings while it was covered
         }
     }
 
@@ -200,6 +203,40 @@ public final class MainActivity extends Activity {
     void closeSetupGuide() { nav.pop(); }
 
     AssistantsPage assistantsPage() { if (assistantsPage == null) assistantsPage = new AssistantsPage(this); return assistantsPage; }
+
+    /** A look was just applied from outside the Glass page (an import): the pages catch up, and from the main page the Glass page opens to show it. */
+    void presetImported() {
+        SettingsNav.Page top = nav.top();
+        if (top instanceof PresetEditPage e) e.resync();
+        else if (atRoot()) open(glassPage()); // onDepthChanged syncs it on the way
+        else if (glassPage != null) glassPage.resync();
+    }
+
+    /** voiceisland://preset/<code> (a scanned QR code or a tapped link): asks whether to add that look. */
+    private void openLink(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !Intent.ACTION_VIEW.equals(i.getAction()) || !"voiceisland".equals(u.getScheme())) return;
+        setIntent(new Intent(Intent.ACTION_MAIN)); // a recreate (reset, rotation) must not ask again
+        String text = u.toString();
+        if (header.getWidth() > 0 && header.wallpaper() != null) {
+            PresetShare.confirmImport(this, text);
+            return;
+        }
+        // Cold start: the card picture needs the preview wallpaper, which exists after the first layout.
+        header.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                if (header.getWidth() == 0 || header.wallpaper() == null) return;
+                header.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                PresetShare.confirmImport(MainActivity.this, text);
+            }
+        });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openLink(intent);
+    }
 
     void previewOnScreen() {
         SiriAccessibilityService s = SiriAccessibilityService.running();
