@@ -22,6 +22,11 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
   <img src="docs/images/widgets.png" width="30%" alt="Widgets page">
   <img src="docs/images/assistants.png" width="30%" alt="Assistants page">
 </p>
+<p>
+  <img src="docs/images/editlook.png" width="30%" alt="Edit look page with every glass setting">
+  <img src="docs/images/share.png" width="30%" alt="Sharing a look as a QR code">
+  <img src="docs/images/setup.png" width="30%" alt="First-start setup guide with check marks">
+</p>
 
 <p align="center">
   <img src="docs/images/bounce.gif" width="400" alt="Holding and flinging the bubble: it swells, stretches and wobbles back, with a rainbow edge">
