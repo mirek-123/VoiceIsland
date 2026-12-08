@@ -36,11 +36,15 @@ final class ShizukuSetup {
         Shizuku.requestPermission(REQUEST_CODE);
     }
 
-    /** Runs the setup; {@code log} receives progress lines on the main thread, {@code done} runs last. */
-    static void run(Context context, Consumer<String> log, Runnable done) {
+    /** Runs the setup; {@code progress} receives progress lines (failed ones also go to the {@link ErrorLog}) on the main thread, {@code done} runs last. */
+    static void run(Context context, Consumer<String> progress, Runnable done) {
         Context app = context.getApplicationContext();
         String pkg = app.getPackageName();
         Handler main = new Handler(Looper.getMainLooper());
+        Consumer<String> log = line -> {
+            if (line.startsWith("✗")) ErrorLog.note(app, "shizuku.setup", line);
+            progress.accept(line);
+        };
 
         boolean started = ShellClient.request(app, shell -> new Thread(() -> {
             String[][] steps = {

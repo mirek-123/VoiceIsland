@@ -76,6 +76,7 @@ final class ShellClient {
             try {
                 Shizuku.bindUserService(args(context.getApplicationContext()), CONNECTION);
             } catch (RuntimeException e) {
+                ErrorLog.note(context, "shizuku.bind", e);
                 binding = false;
                 waiting.clear();
                 return false;

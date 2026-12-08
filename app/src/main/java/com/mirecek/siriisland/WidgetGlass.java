@@ -191,6 +191,7 @@ final class WidgetGlass {
                 IslandWidgets.updateAll(app, null);
             } catch (Exception e) {
                 Log.w(TAG, "Widget glass capture failed: " + e.getMessage());
+                ErrorLog.note(app, "widget.glass", e);
             } finally {
                 capturing.set(false);
             }
@@ -337,6 +338,7 @@ final class WidgetGlass {
             return lens(c, wp, src, w, h, radius, frost);
         } catch (RuntimeException e) {
             Log.w(TAG, "Widget glass render failed", e);
+            ErrorLog.note(c, "widget.glass", e);
             return null;
         }
     }
