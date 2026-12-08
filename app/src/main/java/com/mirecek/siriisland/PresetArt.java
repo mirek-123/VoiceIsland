@@ -14,6 +14,7 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.SweepGradient;
 
 /**
  * The picture on a preset card: a small copy of the preview island in that look. The wallpaper is
@@ -153,20 +154,23 @@ final class PresetArt {
         hz.setMaskFilter(new BlurMaskFilter(Math.max(1f, 4 * dp), BlurMaskFilter.Blur.NORMAL));
         cv.drawPath(shape, hz);
 
-        // Colour split: a soft spectral fringe all round the rim, red just outside and blue just inside
-        // (green between them), growing with the dispersion.
-        float fringe = Math.max(0f, Math.min(0.7f, split * 0.3f));
+        // Colour split, as on the island (ClearPDF / Kyant): prism fringes on the four diagonals of the rim,
+        // none along the middle of the sides, growing with the dispersion.
+        float fringe = Math.max(0f, Math.min(0.8f, split * 0.4f));
         if (fringe > 0.02f) {
             Paint fr = new Paint(Paint.ANTI_ALIAS_FLAG);
             fr.setStyle(Paint.Style.STROKE);
-            fr.setStrokeWidth(1.4f * dp);
-            fr.setMaskFilter(new BlurMaskFilter(Math.max(1f, 0.9f * dp), BlurMaskFilter.Blur.NORMAL));
-            float off = 0.9f * dp * Math.min(2f, split);
-            int[] fringeRgb = {Color.rgb(255, 70, 60), Color.rgb(90, 255, 120), Color.rgb(70, 110, 255)};
-            float[] shift = {1f, 0f, -1f};
-            for (int i = 0; i < 3; i++) {
-                fr.setColor(fringeRgb[i]);
-                fr.setAlpha(clamp255(255 * fringe * (i == 1 ? 0.5f : 1f)));
+            fr.setStrokeWidth(1.6f * dp);
+            fr.setMaskFilter(new BlurMaskFilter(Math.max(1f, 0.7f * dp), BlurMaskFilter.Blur.NORMAL));
+            float off = 1.2f * dp * Math.min(2f, split);
+            int[] fringeRgb = {Color.rgb(255, 80, 40), Color.rgb(255, 220, 40), Color.rgb(60, 230, 255), Color.rgb(150, 70, 255)};
+            float[] shift = {1f, 0.35f, -0.35f, -1f};
+            float[] stops = {0f, 0.125f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f, 1f};
+            for (int i = 0; i < fringeRgb.length; i++) {
+                int on = clamp255(255 * fringe) << 24 | (fringeRgb[i] & 0xFFFFFF);
+                int off0 = fringeRgb[i] & 0xFFFFFF;
+                fr.setShader(new SweepGradient(bub.centerX(), bub.centerY(),
+                        new int[]{off0, on, off0, on, off0, on, off0, on, off0}, stops));
                 cv.save();
                 cv.scale(1f + shift[i] * off / (bw / 2f), 1f + shift[i] * off / (bh / 2f), bub.centerX(), bub.centerY());
                 cv.drawPath(shape, fr);

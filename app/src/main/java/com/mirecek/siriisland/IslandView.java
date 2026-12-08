@@ -616,6 +616,32 @@ final class IslandView extends View {
     private static final float JELLY_STRETCH = 0.6f;
     private final Spring jellyX = new Spring();
     private final Spring jellyY = new Spring();
+    /**
+     * ClearPDF's DampedDragAnimation on the bubble: held, it swells to PRESS_SCALE on two springs
+     * (stiffness 250, damping 0.6 across and 0.7 up, so the axes wobble out of step on release), and
+     * it stretches along its sprung velocity (stiffness 300, damping 0.5) and narrows across it.
+     * The Bounce slider lowers the damping; Reduce Motion turns both off.
+     */
+    private static final float PRESS_SCALE = 1.1f;
+    private static final float W_PRESS = (float) Math.sqrt(250f), W_VELOCITY = (float) Math.sqrt(300f);
+    private final Spring pressX = restingAt(1f), pressY = restingAt(1f);
+    private final Spring velX = new Spring(), velY = new Spring();
+
+    private static Spring restingAt(float value) {
+        Spring s = new Spring();
+        s.snap(value);
+        return s;
+    }
+
+    private float zeta(float base) {
+        return reduceMotion ? 1f : StrandsMotion.bounceZeta(base, bounce);
+    }
+
+    /** Velocity stretch along one axis: along the motion up to +20 %, across it down to -20 % (ClearPDF's 0.75 / 0.25). */
+    private static float velocityScale(float along, float across) {
+        return (1f + Math.min(0.2f, Math.abs(along) * 0.75f)) * (1f - Math.min(0.2f, Math.abs(across) * 0.25f));
+    }
+
     private final Matrix jellyMatrix = new Matrix();
     private final Matrix jellyInverse = new Matrix();
     /** This frame's jelly transform about the island centre (uJelly of the live glass). */
@@ -661,7 +687,10 @@ final class IslandView extends View {
                 touchPt[0] = e.getX();
                 touchPt[1] = e.getY();
                 grabPointerId = e.getPointerId(e.getActionIndex());
-                if (!reduceMotion) click[1] += StrandsMotion.CLICK_KICK;
+                if (!reduceMotion) {
+                    click[1] += StrandsMotion.CLICK_KICK;
+                    pressX.target = pressY.target = PRESS_SCALE;
+                }
                 burst = Math.min(1.2f, burst + 0.9f);
                 grabX = e.getX() - unband(jellyX.x);
                 grabY = e.getY() - unband(jellyY.x);
@@ -706,6 +735,7 @@ final class IslandView extends View {
         grabbed = false;
         touchReleasedMs = SystemClock.uptimeMillis();
         grabPointerId = -1;
+        pressX.target = pressY.target = 1f;
         if (eventTime - lastMoveMs > STALE_MOVE_MS) jellyX.v = jellyY.v = 0f;
         postInvalidateOnAnimation();
     }
@@ -742,24 +772,42 @@ final class IslandView extends View {
             jellyX.step(dt, StrandsMotion.JELLY_OMEGA, zeta);
             jellyY.step(dt, StrandsMotion.JELLY_OMEGA, zeta);
         }
+        if (reduceMotion) pressX.target = pressY.target = 1f;
+        pressX.step(dt, W_PRESS, zeta(0.6f));
+        pressY.step(dt, W_PRESS, zeta(0.7f));
+        // A finger that rests while held has no speed (MOVE events stop, jelly.v keeps the last one).
+        boolean resting = grabbed && now - lastMoveMs > STALE_MOVE_MS;
+        velX.target = reduceMotion || resting ? 0f : jellyX.v;
+        velY.target = reduceMotion || resting ? 0f : jellyY.v;
+        velX.step(dt, W_VELOCITY, zeta(0.5f));
+        velY.step(dt, W_VELOCITY, zeta(0.5f));
         float jx = jellyX.x, jy = jellyY.x;
         float mag = (float) Math.hypot(jx, jy);
         if (grabbed && mag > 0.5f) {
             axisX = jx / mag;
             axisY = jy / mag;
         }
-        if (lastH <= 0f || (mag < 0.2f && !grabbed && Math.hypot(jellyX.v, jellyY.v) < 2f)) {
+        boolean pressRest = pressX.settled(0.001f) && pressY.settled(0.001f)
+                && Math.abs(velX.x) < 1f && Math.abs(velY.x) < 1f;
+        if (lastH <= 0f || (mag < 0.2f && !grabbed && pressRest && Math.hypot(jellyX.v, jellyY.v) < 2f)) {
             jellyX.snap(0f);
             jellyY.snap(0f);
+            pressX.snap(pressX.target);
+            pressY.snap(pressY.target);
+            velX.snap(0f);
+            velY.snap(0f);
             jellyOn = false;
             drawIsland(canvas);
             return;
         }
+        // Velocity in bubble heights per second, over 10 (ClearPDF's choices per second / 10).
+        float vh = 10f * Math.max(lastH, 1f);
+        float vx = velX.x / vh, vy = velY.x / vh;
         // Per-axis pull: positive stretches, the overshoot past rest squashes; volume kept.
         float sx = Math.max(0.8f, Math.min(1.5f, 1f + JELLY_STRETCH * jx * axisX / lastH));
         float sy = Math.max(0.8f, Math.min(1.5f, 1f + JELLY_STRETCH * jy * axisY / lastH));
-        float a = sx / (float) Math.sqrt(sy);
-        float b = sy / (float) Math.sqrt(sx);
+        float a = sx / (float) Math.sqrt(sy) * pressX.x * velocityScale(vx, vy);
+        float b = sy / (float) Math.sqrt(sx) * pressY.x * velocityScale(vy, vx);
         float cx = lastL + lastW / 2f, cy = lastT + lastH / 2f;
         jellyMatrix.setScale(a, b, cx, cy);
         jellyMatrix.postTranslate(JELLY_FOLLOW * jx, JELLY_FOLLOW * jy);

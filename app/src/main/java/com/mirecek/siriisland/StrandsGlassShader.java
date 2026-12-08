@@ -61,19 +61,19 @@ final class StrandsGlassShader {
         "    float2 fu = lensAt(jellyIn(fc + uOffset + float2(1.0, 0.0)), hs) - u;",
         "    float2 fv = lensAt(jellyIn(fc + uOffset + float2(0.0, 1.0)), hs) - u;",
         "    float fp = max(1.0 / hs.x, 0.5 * max(length(fu), length(fv)));",
-        "    float ca = 0.02 * uDispersion * bend;",
-        "    bool split = ca > 0.0015;",
-        "    float jit = specJit(fc);",
+        "    float ca = 0.45 * uDispersion * bend * specCorner(d0, hs);",
+        "    bool split = abs(ca) > 0.0015;",
         "    float halo = 0.0;",
         "    float3 L = float3(0.0);",
-        // Chromatic aberration: the light (5 samples) and the wallpaper (7) are read along the spread of
-        // the refraction, red refracting least and blue most, and weighed by a smooth spectrum.
+        // Chromatic aberration (ClearPDF / Kyant): the light (5 samples) and the wallpaper (7) are read
+        // along the refraction, red at the full spread and purple at the opposite end, weighed by the
+        // prism colours. The spread follows x * y, so the fringes sit on the diagonals.
         "    if (split) {",
         "        for (int i = 0; i < 5; i++) {",
-        "            float t = float(i) * 0.5 - 1.0 + jit * 0.5;",
+        "            float t = 1.0 - float(i) * 0.5;",
         "            float b2;",
         "            float h2;",
-        "            L += sceneLight(remap(v, rho, 1.0 + ca * 2.2 * t, b2), fp, bend, level, h2) * uSpec5[i];",
+        "            L += sceneLight(remap(v, rho, 1.0 + ca * t, b2), fp, bend, level, h2) * uSpec5[i];",
         "            if (i == 2) halo = h2;",
         "        }",
         "    } else {",
@@ -86,9 +86,9 @@ final class StrandsGlassShader {
         "    if (uHasBackdrop > 0.5) {",
         "        if (split) {",
         "            for (int i = 0; i < 7; i++) {",
-        "                float t = float(i) / 3.0 - 1.0 + jit * 0.33;",
+        "                float t = 1.0 - float(i) / 3.0;",
         "                float b3;",
-        "                bg += float3(content.eval(toBackdrop(remap(v, rho, 1.0 + ca * 2.2 * t, b3), hs)).rgb) * uSpec7[i];",
+        "                bg += float3(content.eval(toBackdrop(remap(v, rho, 1.0 + ca * t, b3), hs)).rgb) * uSpec7[i];",
         "            }",
         "        } else {",
         "            bg = float3(content.eval(toBackdrop(u, hs)).rgb);",

@@ -12,7 +12,8 @@ public class SpectralTest {
         return s;
     }
 
-    private static float centroid(float[] w, int n, int channel) {
+    private static float centroid(float[] w, int channel) {
+        int n = w.length / 3;
         float c = 0f;
         for (int i = 0; i < n; i++) c += w[i * 3 + channel] * Spectral.position(i, n);
         return c;
@@ -25,12 +26,12 @@ public class SpectralTest {
         }
     }
 
-    @Test public void redSitsOnTheLowRefractionEndAndBlueOnTheHighOne() {
-        for (int n : new int[]{Spectral.WALLPAPER, Spectral.LIGHT}) {
-            float[] w = Spectral.weights(n);
-            assertTrue(centroid(w, n, 0) < -0.2f);
-            assertEquals(0f, centroid(w, n, 1), 1e-5f);
-            assertTrue(centroid(w, n, 2) > 0.2f);
+    @Test public void redSitsOnTheFullDisplacementEndAndBlueOnTheOtherOne() {
+        for (float[] w : new float[][]{Spectral.W7, Spectral.W5}) {
+            float r = centroid(w, 0), g = centroid(w, 1), b = centroid(w, 2);
+            assertTrue(r > 0.2f);
+            assertTrue(r > g && g > b);
+            assertTrue(b < -0.2f);
         }
     }
 }

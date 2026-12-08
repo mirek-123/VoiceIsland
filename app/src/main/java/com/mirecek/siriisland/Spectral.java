@@ -1,10 +1,12 @@
 package com.mirecek.siriisland;
 
 /**
- * Smooth chromatic aberration for the island's glass: the colour channels are sampled at a few
- * positions spread along the glass's refraction (red refracts least, blue most) and weighed by a
- * smooth spectrum, so the rim shows a continuous fringe instead of two or three colour ghosts. Each
- * channel's weights sum to 1, so a flat white stays white and nothing shifts in tint or brightness.
+ * Chromatic aberration for the island's glass, as ClearPDF's tab blob shows it (Kyant's
+ * RoundedRectRefractionWithDispersion, AndroidLiquidGlass, Apache 2.0): the glass is read at a few
+ * points along the refraction displacement, from red (sample 0) to purple (the last), and each sample
+ * adds to the channels of its prism colour. The split is scaled by {@link #CORNER}, so it is strongest
+ * toward the diagonals and gone along the middle of each side, with the colour order flipping from one
+ * quadrant to the next. Each channel's weights sum to 1, so a flat white stays white.
  * Pure Java; the shaders take the weights as uniforms.
  */
 final class Spectral {
@@ -12,40 +14,40 @@ final class Spectral {
 
     /** Samples spread over the glass's wallpaper (cheap texture reads) and over the strands light (costly). */
     static final int WALLPAPER = 7, LIGHT = 5;
-    /** Sensitivity of the channels along the spread (-1 red end .. +1 blue end): centre and width. */
-    private static final float EDGE = 0.65f, WIDTH = 0.55f;
 
-    /** Weights of {@link #WALLPAPER} samples as float3 per sample (r, g, b), for {@code uSpec7}. */
-    static final float[] W7 = weights(WALLPAPER);
-    /** Weights of {@link #LIGHT} samples, for {@code uSpec5}. */
-    static final float[] W5 = weights(LIGHT);
+    /** Kyant's 7 samples: red, orange, yellow, green, cyan, blue, purple; r, g, b per sample, for {@code uSpec7}. */
+    static final float[] W7 = {
+        1f / 3.5f, 0f, 0f,
+        1f / 3.5f, 1f / 7f, 0f,
+        1f / 3.5f, 1f / 3.5f, 0f,
+        0f, 1f / 3.5f, 0f,
+        0f, 1f / 3.5f, 1f / 3f,
+        0f, 0f, 1f / 3f,
+        1f / 7f, 0f, 1f / 3f,
+    };
 
-    /** Position of sample {@code i} of {@code n} along the spread: -1 (red) .. +1 (blue). */
-    static float position(int i, int n) { return -1f + 2f * i / (n - 1); }
+    /** The same prism over 5 samples: red, yellow, green, cyan, purple; for {@code uSpec5}. */
+    static final float[] W5 = {
+        0.4f, 0f, 0f,
+        0.4f, 1f / 3f, 0f,
+        0f, 1f / 3f, 0f,
+        0f, 1f / 3f, 0.5f,
+        0.2f, 0f, 0.5f,
+    };
 
-    /** r, g, b weight triples for {@code n} samples; each channel's weights sum to 1. */
-    static float[] weights(int n) {
-        float[] w = new float[n * 3];
-        float[] sum = new float[3];
-        for (int i = 0; i < n; i++) {
-            float t = position(i, n);
-            for (int c = 0; c < 3; c++) {
-                float d = (t - (c - 1) * EDGE) / WIDTH;
-                w[i * 3 + c] = (float) Math.exp(-d * d);
-                sum[c] += w[i * 3 + c];
-            }
-        }
-        for (int i = 0; i < n; i++) for (int c = 0; c < 3; c++) w[i * 3 + c] /= sum[c];
-        return w;
-    }
+    /** Position of sample {@code i} of {@code n} along the spread: +1 (red, full displacement) .. -1 (purple). */
+    static float position(int i, int n) { return 1f - 2f * i / (n - 1); }
 
     static final String UNIFORMS = String.join("\n",
         "uniform float3 uSpec7[7];",  // Spectral.W7
         "uniform float3 uSpec5[5];"); // Spectral.W5
 
-    /** A per-pixel offset in -0.5..0.5 (interleaved gradient noise): moves the samples by a fraction of their spacing so the steps don't band. */
-    static final String JITTER = String.join("\n",
-        "float specJit(float2 fc) {",
-        "    return fract(52.9829189 * fract(dot(fc, float2(0.06711056, 0.00583715)))) - 0.5;",
+    /**
+     * Kyant's corner weight of the split: x * y over the half size (p relative to the glass centre), signed.
+     * 0 along the axes, 1 at the box corners, about 0.5 where a round rim crosses the diagonals.
+     */
+    static final String CORNER = String.join("\n",
+        "float specCorner(float2 p, float2 halfSize) {",
+        "    return p.x * p.y / (halfSize.x * halfSize.y);",
         "}");
 }

@@ -172,27 +172,22 @@ final class ClearPdfGlass {
             "    return color;",
             "}");
 
-    /** How far the colours spread along the refraction displacement at Chromatic aberration 100 %, as a share of it (red end to blue end: twice this). */
-    static final float ISLAND_SPREAD = 0.2f;
-
     /**
-     * The same lens for the island, with a smooth chromatic aberration all round the rim: the wallpaper is
-     * read at 7 points along the refraction displacement (red refracts least, blue most), whatever the
-     * position on the rim, and weighed by {@link Spectral#W7}. Kyant's own split ({@link #LENS}, kept for
-     * the tab bar and the controls) is proportional to x * y: nothing along the middle of each side.
+     * The same lens for the island, with Kyant's split as ClearPDF's tab blob shows it: the wallpaper is
+     * read at 7 points along the refraction displacement, spread by x * y (the fringes sit on the
+     * diagonals), and weighed by the prism colours of {@link Spectral#W7}. The loop form takes the
+     * weights as a uniform so all the island's glass types share them.
      */
     static final String ISLAND_LENS = String.join("\n",
             LENS_UNIFORMS,
             "uniform float3 uSpec7[7];",  // Spectral.W7
-            Spectral.JITTER,
+            Spectral.CORNER,
             LENS_GEOMETRY,
-            "    float2 disp = d * grad * (uChromatic * " + ISLAND_SPREAD + ");",
+            "    float2 disp = d * grad * (uChromatic * specCorner(p, halfSize));",
             "    if (abs(uChromatic) < 0.001) return content.eval(refracted);",
-            "    float jit = specJit(coord);",
             "    half4 color = half4(0.0);",
             "    for (int i = 0; i < 7; i++) {",
-            "        float t = float(i) / 3.0 - 1.0 + jit * 0.33;",
-            "        half4 s = content.eval(refracted + disp * t);",
+            "        half4 s = content.eval(refracted + disp * (1.0 - float(i) / 3.0));",
             "        color.rgb += s.rgb * half3(uSpec7[i]);",
             "        color.a += s.a / 7.0;",
             "    }",
