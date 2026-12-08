@@ -66,11 +66,15 @@ final class Ios27GlassShader {
         "    float ribbon = exp(-ry * ry) * (1.0 - 0.8 * smoothstep(0.6, 0.95, s));",
         "    col *= mix(ribbon, 1.0, uThink);",
         "    float3 bg = float3(0.0);",
-        // Chromatic aberration in the rim band: the displacement is spread, smooth or as ClearPDF's prism bands
-        // (Spectral), 5 samples weighed by the spectrum.
+        // Chromatic aberration in the rim band: smooth, 5 samples spread along the displacement, or ClearPDF's
+        // (Spectral.PRISM): straight prism bands along the rim's displacement.
         "    if (uHasBackdrop > 0.5) {",
-        "        float cc = uDispersion * specK(0.45, 1.0);",
-        "        if (D > 0.5 && abs(cc) > 0.002) {",
+        "        float2 at = jellyOut(hs + q) - uOffset;",
+        "        float cc = uDispersion * 0.45;",
+        "        if (uPrism > 0.5) {",
+        "            float2 disp = (at - (jellyOut(hs + p / " + MAGNIFY + ") - uOffset)) * (0.5 * uDispersion);",
+        "            bg = length(disp) > 0.75 ? float3(prismSample(at, disp)) : float3(content.eval(at).rgb);",
+        "        } else if (D > 0.5 && cc > 0.002) {",
         "            float jit = specJit(fc);",
         "            for (int i = 0; i < 5; i++) {",
         "                float t = specT(i, 0.5, jit);",
@@ -78,7 +82,7 @@ final class Ios27GlassShader {
         "                bg += float3(content.eval(jellyOut(hs + qi) - uOffset).rgb) * uSpec5[i];",
         "            }",
         "        } else {",
-        "            bg = float3(content.eval(jellyOut(hs + q) - uOffset).rgb);",
+        "            bg = float3(content.eval(at).rgb);",
         "        }",
         "    }",
         // Milk: white in light mode, near-black in dark mode, tinted by the tint colour (never replaced by it).

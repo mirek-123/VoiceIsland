@@ -57,6 +57,7 @@ final class StrandsLight {
 
     static final String FUNCTIONS = String.join("\n",
         Spectral.FUNCTIONS,
+        Spectral.PRISM,
         "",
         "float2 jellyIn(float2 ip) {",
         "    float2 hs = uSize * 0.5;",

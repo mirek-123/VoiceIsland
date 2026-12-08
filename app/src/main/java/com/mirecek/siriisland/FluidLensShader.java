@@ -89,31 +89,32 @@ final class FluidLensShader {
         "    float outline = length(float2(max(abs(ip.x - hs.x) - (hs.x - rr), 0.0), ip.y - hs.y)) - rr;",
         "    float rho = clamp(1.0 + outline / rr, 0.0, 1.0);",
         "    float bend = clamp(1.0 - abs(n.z), 0.0, 1.0);",
-        // Chromatic aberration: the exit ray's index of refraction is spread around uIor, red at one end and
-        // blue/purple at the other, smooth or as ClearPDF's prism bands (Spectral); the wallpaper and the light
-        // are read at 5 points and weighed by the spectrum.
-        "    float spread = uDispersion * specK(0.16, 0.35);",
-        "    bool split = escaped > 0.5 && abs(spread) > 0.003 && abs(n.z) < 0.97;",
+        // Chromatic aberration. Smooth: the exit ray's index of refraction is spread around uIor, red at one end
+        // and blue at the other; the wallpaper and the light are read at 5 points and weighed by the spectrum.
+        // ClearPDF (Spectral.PRISM): only the wallpaper, in straight prism bands along the refraction
+        // displacement, as ClearPDF does; the light is drawn once.
+        "    float spread = uDispersion * 0.16;",
+        "    bool split = uPrism < 0.5 && escaped > 0.5 && spread > 0.003 && abs(n.z) < 0.97;",
         "    float3 bg = float3(0.0);",
         "    float halo = 0.0;",
         "    float3 L = float3(0.0);",
-        // ClearPDF colour aberration splits only the wallpaper (as ClearPDF does): the light is drawn once.
-        "    bool splitLight = split && uPrism < 0.5;",
         "    if (split) {",
         "        float jit = specJit(fc);",
         "        for (int i = 0; i < 5; i++) {",
         "            float2 li = landAt(q, inside, exitN, uIor + spread * specT(i, 0.5, jit), land);",
         "            if (uHasBackdrop > 0.5) bg += float3(content.eval(jellyOut(hs + li) - uOffset).rgb) * uSpec5[i];",
-        "            if (splitLight) {",
-        "                float h2;",
-        "                L += sceneLight(float2(li.x, -li.y) / hs.x, 1.0 / hs.x, bend, level, h2) * uSpec5[i];",
-        "                if (i == 2) halo = h2;",
-        "            }",
+        "            float h2;",
+        "            L += sceneLight(float2(li.x, -li.y) / hs.x, 1.0 / hs.x, bend, level, h2) * uSpec5[i];",
+        "            if (i == 2) halo = h2;",
         "        }",
-        "    } else if (uHasBackdrop > 0.5) {",
-        "        bg = float3(content.eval(jellyOut(hs + land) - uOffset).rgb);",
+        "    } else {",
+        "        if (uHasBackdrop > 0.5) {",
+        "            float2 at = jellyOut(hs + land) - uOffset;",
+        "            float2 disp = (at - fc) * (0.5 * uDispersion * bend * uPrism);",
+        "            bg = length(disp) > 0.75 ? float3(prismSample(at, disp)) : float3(content.eval(at).rgb);",
+        "        }",
+        "        L = sceneLight(u, 1.0 / hs.x, bend, level, halo);",
         "    }",
-        "    if (!splitLight) L = sceneLight(u, 1.0 / hs.x, bend, level, halo);",
         "    L += thinkGlow(v, rho);",
         "    float3 col = grade(1.0 - exp(-L));",
         "    float3 c = orbShade(bg, col, L, halo, v, rho, bend, level);",

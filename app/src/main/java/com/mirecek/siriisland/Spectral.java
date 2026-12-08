@@ -93,4 +93,20 @@ final class Spectral {
         "float specK(float soft, float prism) {",
         "    return mix(soft, prism, uPrism);",
         "}");
+
+    /**
+     * ClearPDF's dispersion (Kyant's RoundedRectRefractionWithDispersion): the wallpaper is read at 7 points
+     * on a straight line from {@code at} along {@code disp}, red at +disp, purple at -disp, each adding to the
+     * channels of its prism colour (uSpec7 = {@link #W7}). {@code disp} is a share of the refraction
+     * displacement in wallpaper pixels, so the colours split only where the glass moves the picture, and in
+     * straight bands, never along the lens curve. Needs {@code content} and uSpec7 declared first.
+     */
+    static final String PRISM = String.join("\n",
+        "half3 prismSample(float2 at, float2 disp) {",
+        "    half3 c = half3(0.0);",
+        "    for (int i = 0; i < 7; i++) {",
+        "        c += content.eval(at + disp * (1.0 - float(i) / 3.0)).rgb * half3(uSpec7[i]);",
+        "    }",
+        "    return c;",
+        "}");
 }
