@@ -27,6 +27,10 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
   <img src="docs/images/share.png" width="30%" alt="Sharing a look as a QR code">
   <img src="docs/images/setup.png" width="30%" alt="First-start setup guide with check marks">
 </p>
+<p>
+  <img src="docs/images/update.png" width="30%" alt="Update sheet: a glass card with the new version, its size, what's new, Later and Update now">
+  <img src="docs/images/updates.png" width="30%" alt="Advanced page with the Updates section: Automatic, Ask first or Off">
+</p>
 
 <p align="center">
   <img src="docs/images/bounce.gif" width="400" alt="Holding and flinging the bubble: it swells, stretches and wobbles back, with a rainbow edge">
@@ -47,6 +51,7 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
   - **Switch (2×1):** turns the island on or off; a slider sets how frosted it is.
   - **Animations:** changing the theme pops the new one in. A slow idle animation is available too, off by default.
 - **Setup guide and error log:** a short guide on first start walks through the accessibility service, Shizuku and your assistant, with a check mark per step (open it again from Setup or Advanced). **Advanced → Error log** keeps the failures the app recovered from, with Copy and Share, to send with a bug report.
+- **Automatic updates:** Voice Island looks for a new release on GitHub once a day and when you open it. A glass sheet shows the new version and what's new, with **Later** and **Update now**. Under **Advanced → Updates**, **Automatic** downloads updates while you're not using Voice Island, **Ask first** sends a notification, and **Off** never checks. Every download must be Voice Island, signed with the same key and newer before it installs. With Shizuku, updates install on their own. Without it, HyperOS's installer asks you to confirm each one.
 - **Settings in the iOS 27 style:** liquid-glass switches and sliders you can grab and stretch, ClearPDF's glass tab bar, and predictive back with a blur. How the controls feel (lens, press size, stretch, speed, colour split, highlight) is adjustable under Glass.
 
 ## Requirements
@@ -62,6 +67,7 @@ No root needed. Built and tested on a Redmi Note 12 Turbo with HyperOS 3.
 2. Open Voice Island: the setup guide turns on the accessibility service (or do it under **Setup**). If Android greys the service out, open App info → ⋮ → *Allow restricted settings* first.
 3. Optional: install Shizuku, start it, and tap **Set up** next to Shizuku.
 4. On HyperOS / MIUI: set Voice Island to **Autostart** and **Battery saver → No restrictions**, so the system doesn't stop it.
+5. Later versions come through **Advanced → Updates**; the first one asks once to let Voice Island install apps.
 
 ## Known limits
 

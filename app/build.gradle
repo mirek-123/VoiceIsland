@@ -11,12 +11,20 @@ android {
         // AGSL RuntimeShader needs Android 13+; HyperOS 3 is Android 15/16.
         minSdk 33
         targetSdk 36
-        versionCode 60
-        versionName "1.59"
+        versionCode 65
+        versionName "1.60"
+        // Where updates come from. -PupdateFeed=<url> points a test build at another releases/latest
+        // answer (plain http allowed then, e.g. a feed on the PC through adb reverse); -PupdateNoShizuku
+        // tries the install path without Shizuku even where it is set up.
+        def feed = project.findProperty("updateFeed") ?: "https://api.github.com/repos/mirek-123/VoiceIsland/releases/latest"
+        buildConfigField "String", "UPDATE_FEED", "\"${feed}\""
+        buildConfigField "boolean", "UPDATE_SHIZUKU", project.hasProperty("updateNoShizuku") ? "false" : "true"
+        manifestPlaceholders = [cleartext: project.hasProperty("updateFeed") ? "true" : "false"]
     }
 
     buildFeatures {
         aidl true
+        buildConfig true
     }
 
     // Personal sideload key, kept out of git, so rebuilt APKs install as updates. Without it (a fresh

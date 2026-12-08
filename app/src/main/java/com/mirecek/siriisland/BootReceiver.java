@@ -12,6 +12,8 @@ public final class BootReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             AccessibilityToggle.ensureRunning(context);
             KeepAliveJob.schedule(context);
+            UpdateJob.schedule(context);
+            if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) Updater.afterUpdate(context);
         }
     }
 }

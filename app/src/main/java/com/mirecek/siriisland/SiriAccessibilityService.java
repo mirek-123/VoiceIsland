@@ -50,7 +50,8 @@ public final class SiriAccessibilityService extends AccessibilityService
     private WindowManager wm;
     private IslandView island;
     private VoiceActivity voice;
-    private boolean attached;
+    /** The island window is up (written on the main thread, read by the update job). */
+    private volatile boolean attached;
     private TiltLight tilt;
     /** Package of the assistant the island is shown for, or null. */
     private String shownFor;
@@ -68,6 +69,12 @@ public final class SiriAccessibilityService extends AccessibilityService
     private String notedGlassStatus = "";
 
     static SiriAccessibilityService running() { return instance; }
+
+    /** The island is on screen, so an update should wait. */
+    static boolean islandShowing() {
+        SiriAccessibilityService s = instance;
+        return s != null && s.attached;
+    }
 
     @Override
     public void onCreate() {

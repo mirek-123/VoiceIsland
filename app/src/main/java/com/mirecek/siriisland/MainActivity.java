@@ -25,6 +25,11 @@ import rikka.shizuku.Shizuku;
 public final class MainActivity extends Activity {
     private static final int REQ_AUDIO = 1;
     private static final int REQ_SOUND = 2;
+    private static final int REQ_NOTIFY = 3;
+    /** Intent extra: open with the update sheet (the "update available" notification). */
+    static final String EXTRA_UPDATE = "show_update";
+    /** This screen is in front, so an update would close it (read by the update job and installer). */
+    static volatile boolean inFront;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private Ui ui;
@@ -113,6 +118,7 @@ public final class MainActivity extends Activity {
         Shizuku.addBinderReceivedListenerSticky(binderListener);
         Shizuku.addBinderDeadListener(binderDeadListener);
         KeepAliveJob.schedule(this);
+        UpdateJob.schedule(this);
         Prefs.get(this).registerOnSharedPreferenceChangeListener(prefListener);
     }
 
@@ -129,6 +135,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        inFront = true;
+        Intent install = UpdateReceiver.takePending();
+        if (install != null) startActivity(install);
+        else if (guide == null && !guideQueued) UpdateSheet.checkOnOpen(this);
         AccessibilityToggle.ensureRunning(this);
         main.post(ticker);
         askAudioOnce();
@@ -149,6 +159,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        inFront = false;
         main.removeCallbacks(ticker);
         header.pause();
         header.voice.stop();
@@ -240,6 +251,11 @@ public final class MainActivity extends Activity {
 
     /** voiceisland://preset/<code> (a scanned QR code or a tapped link): asks whether to add that look. */
     private void openLink(Intent i) {
+        if (i != null && i.getBooleanExtra(EXTRA_UPDATE, false)) {
+            i.removeExtra(EXTRA_UPDATE);
+            main.post(() -> { if (!isFinishing() && !isDestroyed()) UpdateSheet.check(this, true); });
+            return;
+        }
         Uri u = i == null ? null : i.getData();
         if (u == null || !Intent.ACTION_VIEW.equals(i.getAction()) || !"voiceisland".equals(u.getScheme())) return;
         String text = u.toString();
@@ -275,6 +291,14 @@ public final class MainActivity extends Activity {
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("audio/*");
         startActivityForResult(i, REQ_SOUND);
+    }
+
+    /** The notification permission, asked once, when the user first turns to updates. */
+    void askNotificationsOnce() {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        if (Prefs.get(this).getBoolean(Prefs.ASKED_NOTIFY, false)) return;
+        Prefs.get(this).edit().putBoolean(Prefs.ASKED_NOTIFY, true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
     }
 
     /** Asks first, then clears every saved setting (old keys too) except the saved glass presets, and reloads the screen. */

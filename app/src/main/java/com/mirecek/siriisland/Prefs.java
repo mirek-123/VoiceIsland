@@ -272,6 +272,20 @@ final class Prefs {
         return BOUNCE_CLEARPDF.equals(get(c).getString(BOUNCE_STYLE, BOUNCE_CLEARPDF));
     }
 
+    /** Updates from the GitHub releases (not part of a glass preset). */
+    static final String UPDATE_MODE = "update_mode";
+    /** Check daily and install new versions on their own. */
+    static final String UPDATE_AUTO = "auto";
+    /** Check daily and ask before installing. */
+    static final String UPDATE_ASK = "ask";
+    static final String UPDATE_OFF = "off";
+    /** The version being installed, until the new copy starts (it then says it updated). */
+    static final String UPDATE_INSTALLING = "update_installing";
+    static final String UPDATE_LAST_CHECK = "update_last_check";
+    static final String ASKED_NOTIFY = "asked_notify";
+
+    static String updateMode(Context c) { return get(c).getString(UPDATE_MODE, UPDATE_AUTO); }
+
     /** Bubble glass extras (percent; 100 = the look before these settings existed, brightness 0). */
     static final String GLASS_VIBRANCY = "glass_vibrancy";
     static final String GLASS_BRIGHTNESS = "glass_brightness";
