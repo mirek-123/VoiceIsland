@@ -44,6 +44,21 @@ final class PresetStore {
         e.commit();
     }
 
+    /** The first saved preset whose values equal {@code values}, or null. */
+    static GlassPresets.Preset savedWith(Context c, int[] values) {
+        for (GlassPresets.Preset p : saved(c)) if (java.util.Arrays.equals(p.values(), values)) return p;
+        return null;
+    }
+
+    /** Saves {@code values} under {@code name} (already validated), replacing a preset of that name. */
+    static void add(Context c, String name, int[] values) {
+        List<GlassPresets.Preset> list = new ArrayList<>(saved(c));
+        GlassPresets.Preset p = new GlassPresets.Preset(name, false, values);
+        int i = indexOf(list, name);
+        if (i >= 0) list.set(i, p); else list.add(p);
+        store(c, list);
+    }
+
     static boolean exists(Context c, String name) { return indexOf(saved(c), name) >= 0; }
 
     /** Saves the current look under {@code name} (already validated), replacing a preset of that name. */

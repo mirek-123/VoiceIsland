@@ -59,6 +59,30 @@ final class GlassPresets {
     }
 
     /**
+     * The valid range of each value, in KEYS order, which is also its slider's range (colours and the
+     * switch are never read from here). 3D glass thickness reaches below its slider (50): the built-in Clear sits at 30.
+     */
+    static final int[] MIN = {0, 0, 0, 0, 0, 0, -50, 40, 0, 0, 0, 0,
+            0, 0, 0, 50, 30, 0, 50, 0, 50, 0, 0, 0, 0};
+    static final int[] MAX = {100, 90, 180, 300, 200, 200, 50, 200, 200, 200, 0, 0,
+            100, 200, 200, 200, 200, 200, 200, 1, 400, 100, 200, 200, 200};
+
+    /** Index of {@code key} in KEYS. */
+    static int indexOf(String key) {
+        for (int i = 0; i < KEYS.length; i++) if (KEYS[i].equals(key)) return i;
+        throw new IllegalArgumentException(key);
+    }
+
+    /** Keys holding an ARGB colour (0 = Auto). */
+    static boolean isColour(String key) { return Prefs.GLASS_TINT_COLOR.equals(key) || Prefs.GLASS_RIM_COLOR.equals(key); }
+
+    /** {@code value} forced into the valid range of KEYS[index]: sliders clamp, the switch is 0 / 1, colours are Auto or opaque. */
+    static int clamp(int index, int value) {
+        if (isColour(KEYS[index])) return value == 0 ? 0 : value | 0xFF000000;
+        return Math.max(MIN[index], Math.min(MAX[index], value));
+    }
+
+    /**
      * Built-in looks, tuned on the phone on the Strands type (the default) and checked on the others.
      * Order: KEYS. Frost, tint, refraction, colour split, rim, vibrancy, brightness, edge depth, shadow,
      * bounce, tint colour, rim colour | Strands: curve, light inside, haze | 3D: density, thickness,
